@@ -445,10 +445,27 @@
       }
 
       function parseNum(v, fb) {
-        const fallback = fb === undefined ? 0 : fb;
-        if (v === null || v === undefined || v === "") return fallback;
+        if (v === null || v === undefined || String(v).trim() === "") return fb;
         const n = Number(String(v).replace(/,/g, "").replace(/[^\d.-]/g, ""));
-        return Number.isNaN(n) ? fallback : n;
+        return Number.isNaN(n) ? fb : n;
+      }
+
+      function pickField(row, candidates) {
+        if (!row || typeof row !== "object") return undefined;
+        const keys = Object.keys(row);
+        for (let i = 0; i < candidates.length; i++) {
+          const target = candidates[i].toLowerCase().replace(/[\s\n\r_()]/g, "");
+          for (let j = 0; j < keys.length; j++) {
+            const normKey = keys[j].toLowerCase().replace(/[\s\n\r_()]/g, "");
+            if (normKey === target || normKey.indexOf(target) >= 0) {
+              const val = row[keys[j]];
+              if (val !== undefined && val !== null && String(val).trim() !== "") {
+                return val;
+              }
+            }
+          }
+        }
+        return undefined;
       }
 
       function cleanDate(v) {
@@ -555,40 +572,41 @@
           const dailyArr = extractArr(results[1]);
 
           employees = empArr.map((r) => {
-            const rawRate = r.salary !== undefined ? r.salary : (r.rate !== undefined ? r.rate : (r.delFee !== undefined ? r.delFee : r["เลท"]));
-            const rawAcc = r.accNo !== undefined ? r.accNo : (r.accountNo !== undefined ? r.accountNo : r["เลขที่บัญชี"]);
+            const pos = String(pickField(r, ["position", "ประเภทรถ"]) || "4W Driver").trim();
+            const fallbackRate = pos.toLowerCase().indexOf("biker") >= 0 ? 8 : 13;
+            const rawRate = pickField(r, ["delfee", "salary", "rate", "เลท"]);
+            const parsedRate = parseNum(rawRate, NaN);
+            const finalRate = !Number.isNaN(parsedRate) && parsedRate > 0 ? parsedRate : fallbackRate;
+
+            const rawBank = pickField(r, ["bank", "ธนาคาร"]);
+            const rawAcc = pickField(r, ["accountno", "accno", "เลขที่บัญชี"]);
+            const rawStatus = pickField(r, ["status", "สถานะ"]);
+            const rawRiderName = pickField(r, ["ridername", "ชื่อ-นามสกุล", "name", "ชื่อ"]);
+
             return {
-              code: String(r.code || r.kid || r.KID || r["รหัสพนักงาน"] || "").trim(),
-              name: String(r.name || r.Name || r["ชื่อ-นามสกุล"] || r["ชื่อ"] || "").trim(),
-              position: String(r.position || r.Position || r["ประเภทรถ"] || "4W Driver").trim(),
-              dc: String(r.dc || r.DC || r.station || r["สถานี"] || "ไม่ระบุสถานี").trim() || "ไม่ระบุสถานี",
-              region: String(r.region || r.Region || r.hr || r["Region"] || "ไม่ระบุ Region").trim() || "ไม่ระบุ Region",
-              salary: parseNum(rawRate, 13),
-              bank: String(r.bank || r["ธนาคาร"] || "-").trim(),
-              accNo: String(rawAcc || "-").trim(),
-              status: String(r.status || r["สถานะ"] || "ทำงานอยู่").trim()
+              code: String(pickField(r, ["kid", "code", "รหัสพนักงาน"]) || "").trim(),
+              name: String(rawRiderName && String(rawRiderName) !== "0" ? rawRiderName : (pickField(r, ["name"]) || "")).trim(),
+              position: pos,
+              dc: String(pickField(r, ["dc", "station", "สถานี"]) || "ไม่ระบุสถานี").trim() || "ไม่ระบุสถานี",
+              region: String(pickField(r, ["region", "hr"]) || "ไม่ระบุ Region").trim() || "ไม่ระบุ Region",
+              salary: finalRate,
+              bank: String(rawBank && String(rawBank) !== "0" ? rawBank : "-").trim(),
+              accNo: String(rawAcc && String(rawAcc) !== "0" ? rawAcc : "-").trim(),
+              status: String(rawStatus || "ทำงานอยู่").trim()
             };
           }).filter((x) => x.code);
 
           spreadsheetData = dailyArr.map((r) => {
-            const code = String(r.code || r.kid || r.KID || r["รหัสพนักงาน"] || "").trim();
+            const code = String(pickField(r, ["kid", "code", "รหัสพนักงาน"]) || "").trim();
             const m = employees.find((e) => e.code === code) || {};
-            const rawPieces = r.rawCost !== undefined ? r.rawCost : (
-              r.conDel !== undefined ? r.conDel : (
-                r.con_del !== undefined ? r.con_del : (
-                  r["Con DEL"] !== undefined ? r["Con DEL"] : (
-                    r.pieces !== undefined ? r.pieces : (r["จำนวนชิ้น"] || r["POD"])
-                  )
-                )
-              )
-            );
+            const rawPieces = pickField(r, ["rawcost", "condel", "pieces", "จำนวนชิ้น", "pod"]);
             return {
-              date: cleanDate(r.date || r.Date || r["วันที่"]),
+              date: cleanDate(pickField(r, ["date", "วันที่"])),
               code: code,
-              name: String(r.name || r.Name || r["ชื่อ-นามสกุล"] || m.name || "ไม่ระบุชื่อ").trim(),
-              region: String(r.region || r.Region || m.region || "ไม่ระบุ Region").trim() || "ไม่ระบุ Region",
-              position: String(r.position || r.Position || m.position || "4W Driver").trim(),
-              dc: String(r.dc || r.DC || r.station || m.dc || "ไม่ระบุสถานี").trim() || "ไม่ระบุสถานี",
+              name: String(pickField(r, ["name", "ชื่อ-นามสกุล", "ชื่อ"]) || m.name || "ไม่ระบุชื่อ").trim(),
+              region: String(pickField(r, ["region"]) || m.region || "ไม่ระบุ Region").trim() || "ไม่ระบุ Region",
+              position: String(pickField(r, ["position", "ประเภทรถ"]) || m.position || "4W Driver").trim(),
+              dc: String(pickField(r, ["dc", "station", "สถานี"]) || m.dc || "ไม่ระบุสถานี").trim() || "ไม่ระบุสถานี",
               rawCost: parseNum(rawPieces, 0)
             };
           }).filter((x) => x.code);
@@ -609,7 +627,8 @@
 
       function getRate(code) {
         const found = employees.find((e) => e.code === code);
-        return found ? Number(found.salary || 13) : 13;
+        if (found && Number(found.salary) > 0) return Number(found.salary);
+        return 13;
       }
 
       function populateDC() {
