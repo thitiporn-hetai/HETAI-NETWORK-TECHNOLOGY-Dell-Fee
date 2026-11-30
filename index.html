@@ -436,7 +436,7 @@
     <!-- Script Engine -->
     <script>
         let lastUpdatedTime = "-";
-        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwBj98ky2MvDWCzhPzS5YrLoYFcmVIKUIytwUKsRsap3fo5WdNNxl_afJ6Kea5Oj3FfsA/exec";
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw_ZLDR70rC_tT6O69fF3sjgqxJKrZ7B-DhTtxBsWK4Z_wlPn4Sq79cgVxuin7CUAINwA/exec";
 
         let employees = [];
         let spreadsheetData = [];
@@ -500,6 +500,16 @@
             return Number(totalPieces || 0) / Number(totalWorkDays);
         }
 
+        function extractArray(res) {
+            if (Array.isArray(res)) return res;
+            if (Array.isArray(res?.data)) return res.data;
+            if (Array.isArray(res?.daily)) return res.daily;
+            if (Array.isArray(res?.employees)) return res.employees;
+            if (Array.isArray(res?.result)) return res.result;
+            if (Array.isArray(res?.rows)) return res.rows;
+            return [];
+        }
+
         async function fetchAllDataFromSheets(showAlertOnError = false) {
             if (isSyncing) return;
             if (!WEB_APP_URL || WEB_APP_URL.includes("ใส่_Web_App_URL")) {
@@ -516,36 +526,39 @@
                     fetch(`${WEB_APP_URL}?type=daily&t=${Date.now()}`).then(res => res.json())
                 ]);
 
-                const empArray = Array.isArray(empResRaw) ? empResRaw : (Array.isArray(empResRaw?.data) ? empResRaw.data : []);
+                console.log("Raw Employees:", empResRaw);
+                console.log("Raw DailyData:", dailyResRaw);
+
+                const empArray = extractArray(empResRaw);
                 if (empArray.length > 0) {
                     employees = empArray.map(empRow => ({
-                        code: String(empRow.code || empRow.kid || empRow.id || '').trim(),
-                        name: String(empRow.name || '').trim(),
-                        position: String(empRow.position || empRow.type || '4W Driver').trim(),
-                        dc: String(empRow.dc || empRow.station || empRow.DC || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี',
+                        code: String(empRow.code || empRow.kid || empRow.KID || empRow.id || empRow['รหัสพนักงาน'] || '').trim(),
+                        name: String(empRow.name || empRow.Name || empRow['ชื่อ-นามสกุล'] || empRow['ชื่อ'] || '').trim(),
+                        position: String(empRow.position || empRow.Position || empRow.type || empRow['ประเภทรถ'] || '4W Driver').trim(),
+                        dc: String(empRow.dc || empRow.station || empRow.DC || empRow['สถานี'] || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี',
                         region: String(empRow.region || empRow.Region || empRow.hr || empRow.HR || 'ไม่ระบุ Region').trim() || 'ไม่ระบุ Region',
-                        salary: parseNumber(empRow.salary ?? empRow.rate ?? empRow.delFee, 13),
-                        bank: String(empRow.bank || '-').trim(),
-                        accNo: String(empRow.accNo ?? empRow.accountNo ?? empRow.acc_no ?? '-').trim(),
-                        status: String(empRow.status || 'ทำงานอยู่').trim()
+                        salary: parseNumber(empRow.salary ?? empRow.rate ?? empRow.delFee ?? empRow['เลท'], 13),
+                        bank: String(empRow.bank || empRow['ธนาคาร'] || '-').trim(),
+                        accNo: String(empRow.accNo ?? empRow.accountNo ?? empRow.acc_no ?? empRow['เลขที่บัญชี'] || '-').trim(),
+                        status: String(empRow.status || empRow['สถานะ'] || 'ทำงานอยู่').trim()
                     })).filter(emp => emp.code !== '');
                 }
 
-                const dailyArray = Array.isArray(dailyResRaw) ? dailyResRaw : (Array.isArray(dailyResRaw?.data) ? dailyResRaw.data : []);
+                const dailyArray = extractArray(dailyResRaw);
                 if (dailyArray.length > 0) {
                     spreadsheetData = dailyArray.map(dailyRow => {
-                        const code = String(dailyRow.code || dailyRow.kid || '').trim();
+                        const code = String(dailyRow.code || dailyRow.kid || dailyRow.KID || dailyRow.id || dailyRow['รหัสพนักงาน'] || '').trim();
                         const matchedEmp = employees.find(emp => emp.code === code) || {};
                         const pieces = parseNumber(
-                            dailyRow.rawCost ?? dailyRow.conDel ?? dailyRow.con_del ?? dailyRow.pieces ?? dailyRow.del ?? dailyRow.cost,
+                            dailyRow.rawCost ?? dailyRow.conDel ?? dailyRow.con_del ?? dailyRow.pieces ?? dailyRow.del ?? dailyRow.cost ?? dailyRow['จำนวนชิ้น'] ?? dailyRow['POD'],
                             0
                         );
                         return {
-                            date: formatCleanDate(dailyRow.date),
+                            date: formatCleanDate(dailyRow.date || dailyRow.Date || dailyRow['วันที่']),
                             code: code,
-                            name: String(dailyRow.name || matchedEmp.name || 'ไม่ระบุชื่อ').trim(),
+                            name: String(dailyRow.name || dailyRow.Name || dailyRow['ชื่อ-นามสกุล'] || matchedEmp.name || 'ไม่ระบุชื่อ').trim(),
                             region: String(dailyRow.region || dailyRow.Region || matchedEmp.region || dailyRow.hr || dailyRow.HR || 'ไม่ระบุ Region').trim() || 'ไม่ระบุ Region',
-                            position: String(dailyRow.position || matchedEmp.position || '4W Driver').trim(),
+                            position: String(dailyRow.position || dailyRow.Position || matchedEmp.position || '4W Driver').trim(),
                             dc: String(dailyRow.dc || dailyRow.station || dailyRow.DC || matchedEmp.dc || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี',
                             rawCost: pieces
                         };
@@ -566,7 +579,7 @@
                 if (spreadsheetData.length === 0) {
                     setSyncStatus('error', `ดึงรายชื่อพนักงานได้ ${employees.length} คน แต่ไม่พบข้อมูลใน DailyData`);
                     if (showAlertOnError) {
-                        alert('ดึงรายชื่อพนักงานได้แล้ว แต่ไม่พบข้อมูลรายวัน (DailyData)');
+                        alert(`ดึงรายชื่อพนักงานได้ ${employees.length} คน แต่ไม่พบข้อมูลรายวัน (DailyData)\n(ลองเปิด F12 > Console เพื่อดูรูปแบบข้อมูลที่ส่งมา)`);
                     }
                 } else {
                     setSyncStatus('ok', `ซิงค์สำเร็จ: พนักงาน ${employees.length} | รายวัน ${spreadsheetData.length}`);
