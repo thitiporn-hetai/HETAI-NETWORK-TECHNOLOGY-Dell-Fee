@@ -64,22 +64,22 @@
         <!-- Sidebar Navigation -->
         <aside class="w-full lg:w-64 bg-hetaisidebar border-r border-gray-800 flex flex-col shrink-0 min-h-[calc(100vh-3.5rem)] text-slate-100">
             <nav class="flex-1 p-2 space-y-1 overflow-y-auto text-xs">
-                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full px-3 py-2.5 rounded bg-slate-800 text-white font-medium flex items-center space-x-3 transition">
+                <button type="button" onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full px-3 py-2.5 rounded bg-slate-800 text-white font-medium flex items-center space-x-3 transition cursor-pointer">
                     <i class="fa-solid fa-house w-4 text-center text-amber-400"></i>
                     <span>คอนโซล (Dashboard)</span>
                 </button>
-                <button onclick="switchTab('daily-input')" id="nav-daily-input" class="w-full px-3 py-2.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 flex items-center space-x-3 transition">
+                <button type="button" onclick="switchTab('daily-input')" id="nav-daily-input" class="w-full px-3 py-2.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 flex items-center space-x-3 transition cursor-pointer">
                     <i class="fa-solid fa-pen-to-square w-4 text-center text-yellow-400"></i>
                     <span class="font-bold text-yellow-400">ดึงข้อมูล & ซิงค์รายวัน</span>
                 </button>
-                <button onclick="switchTab('employees')" id="nav-employees" class="w-full px-3 py-2.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 flex items-center space-x-3 transition">
+                <button type="button" onclick="switchTab('employees')" id="nav-employees" class="w-full px-3 py-2.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 flex items-center space-x-3 transition cursor-pointer">
                     <i class="fa-solid fa-users w-4 text-center text-blue-400"></i>
                     <span>การจัดการพนักงาน</span>
                 </button>
 
                 <!-- Dropdown: การเงิน -->
                 <div class="pt-1">
-                    <button onclick="toggleMenu('finance')" class="w-full px-3 py-2.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 flex items-center justify-between transition">
+                    <button type="button" onclick="toggleMenu('finance')" class="w-full px-3 py-2.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 flex items-center justify-between transition cursor-pointer">
                         <div class="flex items-center space-x-3">
                             <i class="fa-solid fa-wallet w-4 text-center text-cyan-400"></i>
                             <span class="font-bold">การเงิน</span>
@@ -87,11 +87,11 @@
                         <i id="finance-chevron" class="fa-solid fa-chevron-down text-[10px] rotate-180 transition-transform"></i>
                     </button>
                     <div id="finance-submenu" class="pl-4 pt-1 space-y-1">
-                        <button onclick="switchTab('spreadsheet')" id="nav-spreadsheet" class="w-full px-3 py-2 rounded text-slate-400 hover:text-white hover:bg-slate-800 font-medium flex items-center space-x-2 transition">
+                        <button type="button" onclick="switchTab('spreadsheet')" id="nav-spreadsheet" class="w-full px-3 py-2 rounded text-slate-400 hover:text-white hover:bg-slate-800 font-medium flex items-center space-x-2 transition cursor-pointer">
                             <i class="fa-solid fa-table text-amber-400 text-[10px] w-4 text-center"></i>
                             <span>Spreadsheet (เมทริกซ์รายวัน)</span>
                         </button>
-                        <button onclick="switchTab('billing')" id="nav-billing" class="w-full px-3 py-2 rounded text-slate-400 hover:text-white hover:bg-slate-800 flex items-center space-x-2 transition">
+                        <button type="button" onclick="switchTab('billing')" id="nav-billing" class="w-full px-3 py-2 rounded text-slate-400 hover:text-white hover:bg-slate-800 flex items-center space-x-2 transition cursor-pointer">
                             <i class="fa-solid fa-file-invoice-dollar text-cyan-400 text-[10px] w-4 text-center"></i>
                             <span>ใบวางบิลค่าขนส่ง (สรุปรายคน)</span>
                         </button>
@@ -100,11 +100,11 @@
             </nav>
 
             <div class="p-3 border-t border-gray-800 space-y-2">
-                <button onclick="fetchAllDataFromSheets(true)" class="w-full px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded flex items-center justify-center space-x-2 transition">
+                <button type="button" onclick="fetchAllDataFromSheets(true)" class="w-full px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded flex items-center justify-center space-x-2 transition cursor-pointer">
                     <i class="fa-solid fa-sync"></i>
                     <span>ซิงค์ข้อมูลใหม่</span>
                 </button>
-                <button onclick="exportCSV()" class="w-full px-3 py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs rounded border border-gray-800 flex items-center justify-center space-x-2 transition">
+                <button type="button" onclick="exportCSV()" class="w-full px-3 py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs rounded border border-gray-800 flex items-center justify-center space-x-2 transition cursor-pointer">
                     <i class="fa-solid fa-download"></i>
                     <span>Export CSV Data</span>
                 </button>
@@ -121,7 +121,7 @@
                     <span>|</span>
                     <span><i class="fa-solid fa-calendar-day text-amber-600 mr-1"></i> รายการรายวัน: <strong id="count-daily" class="text-slate-900 font-mono">0</strong></span>
                 </div>
-                <div id="sync-message" class="text-slate-500 font-medium">กำลังรอโหลดข้อมูล...</div>
+                <div id="sync-message" class="text-slate-500 font-medium">พร้อมใช้งาน (กด "ซิงค์ข้อมูลใหม่" เพื่อดึงข้อมูล)</div>
             </div>
 
             <!-- ==================== TAB 1: DASHBOARD ==================== -->
@@ -134,7 +134,7 @@
                             <option value="ALL">ทุกสถานี</option>
                         </select>
                     </div>
-                    <button onclick="document.getElementById('filter-dashboard-dc').value='ALL'; renderDashboardSummaries();" class="px-3 py-1.5 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium">
+                    <button type="button" onclick="document.getElementById('filter-dashboard-dc').value='ALL'; renderDashboardSummaries();" class="px-3 py-1.5 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium cursor-pointer">
                         <i class="fa-solid fa-rotate-right mr-1"></i> แสดงทุกสถานี
                     </button>
                 </div>
@@ -172,7 +172,7 @@
                             </h3>
                             <p class="text-xs text-slate-500 mt-0.5">แยกสรุปตามกลุ่ม Region (จำนวนคน, วันทำงานรวม, POD รวม, POD เฉลี่ย, ค่าใช้จ่ายรวม, หัก ณ ที่จ่าย 1% และยอดจ่ายสุทธิ)</p>
                         </div>
-                        <button onclick="exportRegionSummaryExcel()" class="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 self-start sm:self-auto">
+                        <button type="button" onclick="exportRegionSummaryExcel()" class="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 self-start sm:self-auto cursor-pointer">
                             <i class="fa-solid fa-file-excel"></i> Export สรุปตาม Region
                         </button>
                     </div>
@@ -207,7 +207,7 @@
                             </h3>
                             <p class="text-xs text-slate-500 mt-0.5">แยกสรุปตามสถานี (จำนวนคน, วันทำงานรวม, POD รวม, POD เฉลี่ย, ค่าใช้จ่ายรวม, หัก ณ ที่จ่าย 1% และยอดจ่ายสุทธิ)</p>
                         </div>
-                        <button onclick="exportDCSummaryExcel()" class="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 self-start sm:self-auto">
+                        <button type="button" onclick="exportDCSummaryExcel()" class="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 self-start sm:self-auto cursor-pointer">
                             <i class="fa-solid fa-file-excel"></i> Export สรุปตามสถานี
                         </button>
                     </div>
@@ -244,7 +244,7 @@
                             </h2>
                             <p class="text-xs text-slate-500 mt-1">แสดงรายการวิ่งงานรายวันทั้งหมดที่ดึงมาจากชีต DailyData (คำนวณตรงตามจำนวนชิ้น × เลท)</p>
                         </div>
-                        <button onclick="fetchAllDataFromSheets(true)" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-2">
+                        <button type="button" onclick="fetchAllDataFromSheets(true)" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-2 cursor-pointer">
                             <i class="fa-solid fa-sync"></i> ซิงค์ข้อมูลทั้งหมด (พนักงาน + รายวัน)
                         </button>
                     </div>
@@ -261,7 +261,7 @@
                             <label class="text-slate-500">รหัส / ชื่อ / Region / สถานี:</label>
                             <input type="text" id="filter-raw-code" oninput="renderDailyRawTable()" placeholder="เช่น 70000150 หรือ BKKE1" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
                         </div>
-                        <button onclick="document.getElementById('filter-raw-date').value=''; document.getElementById('filter-raw-code').value=''; renderDailyRawTable();" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium">
+                        <button type="button" onclick="document.getElementById('filter-raw-date').value=''; document.getElementById('filter-raw-code').value=''; renderDailyRawTable();" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium cursor-pointer">
                             <i class="fa-solid fa-rotate-right mr-1"></i> ล้างตัวกรอง
                         </button>
                     </div>
@@ -299,7 +299,7 @@
                             </h2>
                             <p class="text-xs text-slate-500 mt-1">รายชื่อพนักงาน Region ธนาคาร เลขที่บัญชี เลท และสถานะการทำงาน</p>
                         </div>
-                        <button onclick="fetchAllDataFromSheets(true)" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5">
+                        <button type="button" onclick="fetchAllDataFromSheets(true)" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
                             <i class="fa-solid fa-sync"></i> ซิงค์พนักงานจาก Sheet
                         </button>
                     </div>
@@ -336,13 +336,13 @@
                             <p class="text-xs text-slate-500 mt-1">แสดงผลงานแยกตามวันที่ (ชิ้นงาน / ยอดเงิน) คำนวณตรงตามจำนวนชิ้น × เลท พร้อมสรุปยอดรวมแต่ละคน</p>
                         </div>
                         <div class="flex items-center gap-2">
-                            <button onclick="fetchAllDataFromSheets(true)" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5">
+                            <button type="button" onclick="fetchAllDataFromSheets(true)" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-sync"></i> ซิงค์รายวัน
                             </button>
-                            <button onclick="exportMatrixExcel()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5">
+                            <button type="button" onclick="exportMatrixExcel()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-file-excel"></i> ส่งออก Excel เมทริกซ์
                             </button>
-                            <button onclick="window.print()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5">
+                            <button type="button" onclick="window.print()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-print"></i> พิมพ์ / PDF (แนวนอน)
                             </button>
                         </div>
@@ -355,7 +355,7 @@
                         <div class="flex items-center space-x-1.5">
                             <input type="text" id="filter-matrix-code" oninput="renderMatrixTable()" placeholder="เช่น 70000150 หรือ TPR" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
                         </div>
-                        <button onclick="document.getElementById('filter-matrix-code').value=''; renderMatrixTable();" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium">
+                        <button type="button" onclick="document.getElementById('filter-matrix-code').value=''; renderMatrixTable();" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium cursor-pointer">
                             <i class="fa-solid fa-rotate-right mr-1"></i> ล้างตัวกรอง
                         </button>
                     </div>
@@ -381,10 +381,10 @@
                             <p class="text-xs text-slate-500 mt-1">รอบการทำงาน: Payroll Week 46 | สรุปรายคน มีเลขที่บัญชี + หัก ณ ที่จ่าย 1% (คำนวณตรงตามจำนวนชิ้น × เลท)</p>
                         </div>
                         <div class="flex items-center gap-2">
-                            <button onclick="exportToExcel()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5">
+                            <button type="button" onclick="exportToExcel()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-file-excel"></i> ส่งออกเป็น Excel (แนวนอน)
                             </button>
-                            <button onclick="window.print()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5">
+                            <button type="button" onclick="window.print()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-print"></i> พิมพ์ / PDF (แนวนอน)
                             </button>
                         </div>
@@ -398,7 +398,7 @@
                             <label class="text-slate-500">รหัส / Region / สถานี:</label>
                             <input type="text" id="filter-code" oninput="renderBillingTable()" placeholder="เช่น 70000150 หรือ TPR" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
                         </div>
-                        <button onclick="resetFilters()" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium">
+                        <button type="button" onclick="resetFilters()" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium cursor-pointer">
                             <i class="fa-solid fa-rotate-right mr-1"></i> ล้างตัวกรอง
                         </button>
                     </div>
@@ -510,14 +510,38 @@
             return [];
         }
 
-        async function fetchJson(url) {
-            const res = await fetch(url, { method: 'GET', cache: 'no-store' });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return res.json();
+        async function fetchJson(url, timeoutMs = 12000) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const res = await fetch(url, {
+                    method: 'GET',
+                    cache: 'no-store',
+                    redirect: 'follow',
+                    signal: controller.signal
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const text = await res.text();
+                try {
+                    return JSON.parse(text);
+                } catch (parseErr) {
+                    throw new Error('ข้อมูลที่ได้รับไม่ใช่ JSON ที่ถูกต้อง');
+                }
+            } catch (err) {
+                if (err.name === 'AbortError') {
+                    throw new Error('หมดเวลาการเชื่อมต่อ (Timeout)');
+                }
+                throw err;
+            } finally {
+                clearTimeout(timer);
+            }
         }
 
         async function fetchAllDataFromSheets(showAlertOnError = false) {
-            if (isSyncing) return;
+            if (isSyncing) {
+                setSyncStatus('loading', 'กำลังซิงค์ข้อมูลอยู่ กรุณารอสักครู่...');
+                return;
+            }
             if (!WEB_APP_URL || WEB_APP_URL.includes("ใส่_Web_App_URL")) {
                 alert('กรุณากรอก Web App URL ก่อนครับ!');
                 return;
@@ -536,40 +560,36 @@
                 console.log("Raw DailyData:", dailyResRaw);
 
                 const empArray = extractArray(empResRaw);
-                if (empArray.length > 0) {
-                    employees = empArray.map(empRow => ({
-                        code: String(empRow.code || empRow.kid || empRow.KID || empRow.id || empRow['รหัสพนักงาน'] || '').trim(),
-                        name: String(empRow.name || empRow.Name || empRow['ชื่อ-นามสกุล'] || empRow['ชื่อ'] || '').trim(),
-                        position: String(empRow.position || empRow.Position || empRow.type || empRow['ประเภทรถ'] || '4W Driver').trim(),
-                        dc: String(empRow.dc || empRow.station || empRow.DC || empRow['สถานี'] || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี',
-                        region: String(empRow.region || empRow.Region || empRow.hr || empRow.HR || 'ไม่ระบุ Region').trim() || 'ไม่ระบุ Region',
-                        salary: parseNumber(empRow.salary ?? empRow.rate ?? empRow.delFee ?? empRow['เลท'], 13),
-                        bank: String(empRow.bank || empRow['ธนาคาร'] || '-').trim(),
-                        accNo: String(empRow.accNo ?? empRow.accountNo ?? empRow.acc_no ?? empRow['เลขที่บัญชี'] || '-').trim(),
-                        status: String(empRow.status || empRow['สถานะ'] || 'ทำงานอยู่').trim()
-                    })).filter(emp => emp.code !== '');
-                }
+                employees = empArray.map(empRow => ({
+                    code: String(empRow.code || empRow.kid || empRow.KID || empRow.id || empRow['รหัสพนักงาน'] || '').trim(),
+                    name: String(empRow.name || empRow.Name || empRow['ชื่อ-นามสกุล'] || empRow['ชื่อ'] || '').trim(),
+                    position: String(empRow.position || empRow.Position || empRow.type || empRow['ประเภทรถ'] || '4W Driver').trim(),
+                    dc: String(empRow.dc || empRow.station || empRow.DC || empRow['สถานี'] || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี',
+                    region: String(empRow.region || empRow.Region || empRow.hr || empRow.HR || 'ไม่ระบุ Region').trim() || 'ไม่ระบุ Region',
+                    salary: parseNumber(empRow.salary ?? empRow.rate ?? empRow.delFee ?? empRow['เลท'], 13),
+                    bank: String(empRow.bank || empRow['ธนาคาร'] || '-').trim(),
+                    accNo: String(empRow.accNo ?? empRow.accountNo ?? empRow.acc_no ?? empRow['เลขที่บัญชี'] || '-').trim(),
+                    status: String(empRow.status || empRow['สถานะ'] || 'ทำงานอยู่').trim()
+                })).filter(emp => emp.code !== '');
 
                 const dailyArray = extractArray(dailyResRaw);
-                if (dailyArray.length > 0) {
-                    spreadsheetData = dailyArray.map(dailyRow => {
-                        const code = String(dailyRow.code || dailyRow.kid || dailyRow.KID || dailyRow.id || dailyRow['รหัสพนักงาน'] || '').trim();
-                        const matchedEmp = employees.find(emp => emp.code === code) || {};
-                        const pieces = parseNumber(
-                            dailyRow.rawCost ?? dailyRow.conDel ?? dailyRow.con_del ?? dailyRow['Con DEL'] ?? dailyRow.pieces ?? dailyRow.del ?? dailyRow.cost ?? dailyRow['จำนวนชิ้น'] ?? dailyRow['POD'],
-                            0
-                        );
-                        return {
-                            date: formatCleanDate(dailyRow.date || dailyRow.Date || dailyRow['วันที่']),
-                            code: code,
-                            name: String(dailyRow.name || dailyRow.Name || dailyRow['ชื่อ-นามสกุล'] || matchedEmp.name || 'ไม่ระบุชื่อ').trim(),
-                            region: String(dailyRow.region || dailyRow.Region || matchedEmp.region || dailyRow.hr || dailyRow.HR || 'ไม่ระบุ Region').trim() || 'ไม่ระบุ Region',
-                            position: String(dailyRow.position || dailyRow.Position || matchedEmp.position || '4W Driver').trim(),
-                            dc: String(dailyRow.dc || dailyRow.station || dailyRow.DC || matchedEmp.dc || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี',
-                            rawCost: pieces
-                        };
-                    }).filter(item => item.code !== '');
-                }
+                spreadsheetData = dailyArray.map(dailyRow => {
+                    const code = String(dailyRow.code || dailyRow.kid || dailyRow.KID || dailyRow.id || dailyRow['รหัสพนักงาน'] || '').trim();
+                    const matchedEmp = employees.find(emp => emp.code === code) || {};
+                    const pieces = parseNumber(
+                        dailyRow.rawCost ?? dailyRow.conDel ?? dailyRow.con_del ?? dailyRow['Con DEL'] ?? dailyRow.pieces ?? dailyRow.del ?? dailyRow.cost ?? dailyRow['จำนวนชิ้น'] ?? dailyRow['POD'],
+                        0
+                    );
+                    return {
+                        date: formatCleanDate(dailyRow.date || dailyRow.Date || dailyRow['วันที่']),
+                        code: code,
+                        name: String(dailyRow.name || dailyRow.Name || dailyRow['ชื่อ-นามสกุล'] || matchedEmp.name || 'ไม่ระบุชื่อ').trim(),
+                        region: String(dailyRow.region || dailyRow.Region || matchedEmp.region || dailyRow.hr || dailyRow.HR || 'ไม่ระบุ Region').trim() || 'ไม่ระบุ Region',
+                        position: String(dailyRow.position || dailyRow.Position || matchedEmp.position || '4W Driver').trim(),
+                        dc: String(dailyRow.dc || dailyRow.station || dailyRow.DC || matchedEmp.dc || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี',
+                        rawCost: pieces
+                    };
+                }).filter(item => item.code !== '');
 
                 document.getElementById('count-emp').innerText = employees.length.toLocaleString();
                 document.getElementById('count-daily').innerText = spreadsheetData.length.toLocaleString();
@@ -583,16 +603,16 @@
                 updateTimestamp();
 
                 if (spreadsheetData.length === 0) {
-                    setSyncStatus('error', `ดึงรายชื่อพนักงานได้ ${employees.length} คน แต่ไม่พบข้อมูลใน DailyData`);
+                    setSyncStatus('error', `พนักงาน ${employees.length} คน | ไม่พบข้อมูลใน DailyData`);
                     if (showAlertOnError) {
-                        alert(`ดึงรายชื่อพนักงานได้ ${employees.length} คน แต่ไม่พบข้อมูลรายวัน (DailyData)\n(ลองเปิด F12 > Console เพื่อดูรูปแบบข้อมูลที่ส่งมา)`);
+                        alert(`ดึงรายชื่อพนักงานได้ ${employees.length} คน แต่ไม่พบข้อมูลรายวัน (DailyData)`);
                     }
                 } else {
                     setSyncStatus('ok', `ซิงค์สำเร็จ: พนักงาน ${employees.length} | รายวัน ${spreadsheetData.length}`);
                 }
             } catch (error) {
                 console.error('Error fetching data:', error);
-                setSyncStatus('error', `เกิดข้อผิดพลาดในการเชื่อมต่อ: ${error.message}`);
+                setSyncStatus('error', `เชื่อมต่อไม่สำเร็จ: ${error.message}`);
                 if (showAlertOnError) {
                     alert('ไม่สามารถดึงข้อมูลจาก Google Sheets ได้: ' + error.message);
                 }
@@ -1280,11 +1300,11 @@
             URL.revokeObjectURL(url);
         }
 
-        window.onload = function () {
+        window.addEventListener('DOMContentLoaded', function () {
             updateTimestamp();
             switchTab('dashboard');
             fetchAllDataFromSheets(false);
-        };
+        });
     </script>
 </body>
 </html>
