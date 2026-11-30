@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hetai Network & Fleet Operations Dashboard</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -16,9 +16,11 @@
       display: flex;
       flex-direction: column;
     }
-    button, select, input { font-family: inherit; }
-    button { cursor: pointer; }
+    button, select, input, label { font-family: inherit; }
+    button, label.nav-btn { cursor: pointer; user-select: none; }
     .hidden { display: none !important; }
+
+    .tab-radio { position: absolute; opacity: 0; pointer-events: none; }
 
     .topbar {
       height: 56px;
@@ -67,7 +69,6 @@
       display: flex; align-items: center; justify-content: space-between;
     }
     .nav-btn:hover { background: #1f2937; color: #fff; }
-    .nav-btn.active { background: #1f2937; color: #fff; font-weight: 700; }
     .submenu { padding-left: 14px; display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
     .side-foot { padding: 12px; border-top: 1px solid #1f2937; display: flex; flex-direction: column; gap: 8px; }
     .btn-primary {
@@ -82,6 +83,26 @@
     .btn-secondary:hover { background: #1e293b; color: #fff; }
 
     .main { flex: 1; padding: 20px; overflow-x: auto; display: flex; flex-direction: column; gap: 18px; }
+    .tab-panel { display: none; }
+
+    #r-dashboard:checked ~ .shell #panel-dashboard,
+    #r-daily:checked ~ .shell #panel-daily,
+    #r-employees:checked ~ .shell #panel-employees,
+    #r-spreadsheet:checked ~ .shell #panel-spreadsheet,
+    #r-billing:checked ~ .shell #panel-billing {
+      display: block;
+    }
+
+    #r-dashboard:checked ~ .shell label[for="r-dashboard"],
+    #r-daily:checked ~ .shell label[for="r-daily"],
+    #r-employees:checked ~ .shell label[for="r-employees"],
+    #r-spreadsheet:checked ~ .shell label[for="r-spreadsheet"],
+    #r-billing:checked ~ .shell label[for="r-billing"] {
+      background: #1f2937;
+      color: #fff;
+      font-weight: 700;
+    }
+
     .card {
       background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
       padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04);
@@ -152,6 +173,12 @@
   </style>
 </head>
 <body>
+  <input class="tab-radio" type="radio" name="hetai_nav" id="r-dashboard" checked />
+  <input class="tab-radio" type="radio" name="hetai_nav" id="r-daily" />
+  <input class="tab-radio" type="radio" name="hetai_nav" id="r-employees" />
+  <input class="tab-radio" type="radio" name="hetai_nav" id="r-spreadsheet" />
+  <input class="tab-radio" type="radio" name="hetai_nav" id="r-billing" />
+
   <header class="topbar">
     <div class="brand">
       <div class="brand-badge">HT</div>
@@ -169,27 +196,17 @@
   <div class="shell">
     <aside class="sidebar">
       <nav class="nav">
-        <button type="button" class="nav-btn active" data-tab="dashboard" id="nav-dashboard">
-          <span>คอนโซล (Dashboard)</span>
-        </button>
-        <button type="button" class="nav-btn" data-tab="daily-input" id="nav-daily-input">
-          <span style="color:#facc15;font-weight:700;">ดึงข้อมูล &amp; ซิงค์รายวัน</span>
-        </button>
-        <button type="button" class="nav-btn" data-tab="employees" id="nav-employees">
-          <span>การจัดการพนักงาน</span>
-        </button>
+        <label class="nav-btn" for="r-dashboard"><span>คอนโซล (Dashboard)</span></label>
+        <label class="nav-btn" for="r-daily"><span style="color:#facc15;font-weight:700;">ดึงข้อมูล &amp; ซิงค์รายวัน</span></label>
+        <label class="nav-btn" for="r-employees"><span>การจัดการพนักงาน</span></label>
         <div>
-          <button type="button" class="nav-btn" id="btn-toggle-finance">
+          <div class="nav-btn" style="cursor:default;">
             <span style="font-weight:700;">การเงิน</span>
-            <span id="finance-arrow">▾</span>
-          </button>
-          <div class="submenu" id="finance-submenu">
-            <button type="button" class="nav-btn" data-tab="spreadsheet" id="nav-spreadsheet">
-              <span>Spreadsheet (เมทริกซ์รายวัน)</span>
-            </button>
-            <button type="button" class="nav-btn" data-tab="billing" id="nav-billing">
-              <span>ใบวางบิลค่าขนส่ง (สรุปรายคน)</span>
-            </button>
+            <span>▾</span>
+          </div>
+          <div class="submenu">
+            <label class="nav-btn" for="r-spreadsheet"><span>Spreadsheet (เมทริกซ์รายวัน)</span></label>
+            <label class="nav-btn" for="r-billing"><span>ใบวางบิลค่าขนส่ง (สรุปรายคน)</span></label>
           </div>
         </div>
       </nav>
@@ -209,7 +226,7 @@
         <div id="sync-message" style="color:#4b5563;">พร้อมใช้งาน — กด "ซิงค์ข้อมูลใหม่" เพื่อดึงข้อมูล</div>
       </div>
 
-      <section id="tab-dashboard">
+      <section class="tab-panel" id="panel-dashboard">
         <div class="card" style="margin-bottom:14px;">
           <div class="filter-row" style="margin-bottom:0;">
             <strong>กรองตามสถานี (DC):</strong>
@@ -221,26 +238,11 @@
         </div>
 
         <div class="stats-grid" style="margin-bottom:16px;">
-          <div class="card">
-            <div class="stat-label">พนักงานรวม</div>
-            <div class="stat-val c-blue" id="stat-total-people">0</div>
-          </div>
-          <div class="card">
-            <div class="stat-label">POD ทั้งหมด</div>
-            <div class="stat-val c-dark" id="stat-total-pod">0</div>
-          </div>
-          <div class="card">
-            <div class="stat-label">TOTAL COST</div>
-            <div class="stat-val c-amber" id="stat-total-cost">0</div>
-          </div>
-          <div class="card">
-            <div class="stat-label">TOTAL TAX 1%</div>
-            <div class="stat-val c-red" id="stat-total-tax">0.00</div>
-          </div>
-          <div class="card">
-            <div class="stat-label">NET PAID</div>
-            <div class="stat-val c-green" id="stat-total-net">0.00</div>
-          </div>
+          <div class="card"><div class="stat-label">พนักงานรวม</div><div class="stat-val c-blue" id="stat-total-people">0</div></div>
+          <div class="card"><div class="stat-label">POD ทั้งหมด</div><div class="stat-val c-dark" id="stat-total-pod">0</div></div>
+          <div class="card"><div class="stat-label">TOTAL COST</div><div class="stat-val c-amber" id="stat-total-cost">0</div></div>
+          <div class="card"><div class="stat-label">TOTAL TAX 1%</div><div class="stat-val c-red" id="stat-total-tax">0.00</div></div>
+          <div class="card"><div class="stat-label">NET PAID</div><div class="stat-val c-green" id="stat-total-net">0.00</div></div>
         </div>
 
         <div class="card" style="margin-bottom:16px;">
@@ -255,15 +257,8 @@
             <table id="region-summary-table">
               <thead>
                 <tr>
-                  <th>ลำดับ</th>
-                  <th>Region</th>
-                  <th>จำนวนคน</th>
-                  <th>วันทำงานรวม</th>
-                  <th>POD รวม</th>
-                  <th>POD เฉลี่ย</th>
-                  <th>ค่าใช้จ่ายรวม</th>
-                  <th>หัก ณ ที่จ่าย 1%</th>
-                  <th>ยอดจ่ายสุทธิ</th>
+                  <th>ลำดับ</th><th>Region</th><th>จำนวนคน</th><th>วันทำงานรวม</th><th>POD รวม</th>
+                  <th>POD เฉลี่ย</th><th>ค่าใช้จ่ายรวม</th><th>หัก ณ ที่จ่าย 1%</th><th>ยอดจ่ายสุทธิ</th>
                 </tr>
               </thead>
               <tbody id="region-summary-tbody"></tbody>
@@ -284,15 +279,8 @@
             <table id="dc-summary-table">
               <thead>
                 <tr>
-                  <th>ลำดับ</th>
-                  <th>สถานี</th>
-                  <th>จำนวนคน</th>
-                  <th>วันทำงานรวม</th>
-                  <th>POD รวม</th>
-                  <th>POD เฉลี่ย</th>
-                  <th>ค่าใช้จ่ายรวม</th>
-                  <th>หัก ณ ที่จ่าย 1%</th>
-                  <th>ยอดจ่ายสุทธิ</th>
+                  <th>ลำดับ</th><th>สถานี</th><th>จำนวนคน</th><th>วันทำงานรวม</th><th>POD รวม</th>
+                  <th>POD เฉลี่ย</th><th>ค่าใช้จ่ายรวม</th><th>หัก ณ ที่จ่าย 1%</th><th>ยอดจ่ายสุทธิ</th>
                 </tr>
               </thead>
               <tbody id="dc-summary-tbody"></tbody>
@@ -302,7 +290,7 @@
         </div>
       </section>
 
-      <section id="tab-daily-input" class="hidden">
+      <section class="tab-panel" id="panel-daily">
         <div class="card">
           <div class="sec-head">
             <div>
@@ -321,16 +309,8 @@
             <table>
               <thead>
                 <tr>
-                  <th>ลำดับ</th>
-                  <th>วันที่</th>
-                  <th>รหัสพนักงาน</th>
-                  <th>ชื่อ-นามสกุล</th>
-                  <th>Region</th>
-                  <th>ประเภทรถ</th>
-                  <th>สถานี</th>
-                  <th>จำนวนชิ้น</th>
-                  <th>เลท</th>
-                  <th>ยอดเงิน</th>
+                  <th>ลำดับ</th><th>วันที่</th><th>รหัสพนักงาน</th><th>ชื่อ-นามสกุล</th><th>Region</th>
+                  <th>ประเภทรถ</th><th>สถานี</th><th>จำนวนชิ้น</th><th>เลท</th><th>ยอดเงิน</th>
                 </tr>
               </thead>
               <tbody id="daily-raw-tbody"></tbody>
@@ -340,7 +320,7 @@
         </div>
       </section>
 
-      <section id="tab-employees" class="hidden">
+      <section class="tab-panel" id="panel-employees">
         <div class="card">
           <div class="sec-head">
             <div>
@@ -353,15 +333,8 @@
             <table>
               <thead>
                 <tr>
-                  <th>รหัสพนักงาน (KID)</th>
-                  <th>ชื่อ-นามสกุล (Name)</th>
-                  <th>Region</th>
-                  <th>ประเภทรถ (Position)</th>
-                  <th>สถานี (DC)</th>
-                  <th>ธนาคาร</th>
-                  <th>เลขที่บัญชี</th>
-                  <th>เลท (Del Fee)</th>
-                  <th>สถานะ</th>
+                  <th>รหัสพนักงาน (KID)</th><th>ชื่อ-นามสกุล (Name)</th><th>Region</th><th>ประเภทรถ (Position)</th>
+                  <th>สถานี (DC)</th><th>ธนาคาร</th><th>เลขที่บัญชี</th><th>เลท (Del Fee)</th><th>สถานะ</th>
                 </tr>
               </thead>
               <tbody id="employee-directory-tbody"></tbody>
@@ -370,7 +343,7 @@
         </div>
       </section>
 
-      <section id="tab-spreadsheet" class="hidden">
+      <section class="tab-panel" id="panel-spreadsheet">
         <div class="card">
           <div class="sec-head">
             <div>
@@ -398,7 +371,7 @@
         </div>
       </section>
 
-      <section id="tab-billing" class="hidden">
+      <section class="tab-panel" id="panel-billing">
         <div class="card">
           <div class="sec-head">
             <div>
@@ -419,20 +392,9 @@
             <table id="billing-table-element">
               <thead>
                 <tr>
-                  <th>ลำดับ</th>
-                  <th>รหัสพนักงาน</th>
-                  <th>Region</th>
-                  <th>สถานี</th>
-                  <th>ประเภทรถ</th>
-                  <th>ชื่อ-นามสกุล</th>
-                  <th>ธนาคาร</th>
-                  <th>เลขที่บัญชี</th>
-                  <th>วันทำงาน</th>
-                  <th>รายได้จริง (Con DEL)</th>
-                  <th>เลท</th>
-                  <th>ยอดรวม</th>
-                  <th>หัก ณ ที่จ่าย 1%</th>
-                  <th>ยอดจ่ายสุทธิ</th>
+                  <th>ลำดับ</th><th>รหัสพนักงาน</th><th>Region</th><th>สถานี</th><th>ประเภทรถ</th>
+                  <th>ชื่อ-นามสกุล</th><th>ธนาคาร</th><th>เลขที่บัญชี</th><th>วันทำงาน</th><th>รายได้จริง (Con DEL)</th>
+                  <th>เลท</th><th>ยอดรวม</th><th>หัก ณ ที่จ่าย 1%</th><th>ยอดจ่ายสุทธิ</th>
                 </tr>
               </thead>
               <tbody id="billing-tbody"></tbody>
@@ -451,11 +413,13 @@
       let spreadsheetData = [];
       let syncing = false;
 
-      const $ = (id) => document.getElementById(id);
+      function el(id) {
+        return document.getElementById(id);
+      }
 
       function setStatus(kind, text) {
-        const badge = $("sync-status-badge");
-        const msg = $("sync-message");
+        const badge = el("sync-status-badge");
+        const msg = el("sync-message");
         if (msg) msg.textContent = text;
         if (badge) {
           badge.className = "status-pill" + (kind ? " " + kind : "");
@@ -469,20 +433,22 @@
         const d = new Date();
         const t = d.toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) +
           " " + d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        if ($("global-last-updated")) $("global-last-updated").textContent = "อัปเดตล่าสุด: " + t;
+        if (el("global-last-updated")) el("global-last-updated").textContent = "อัปเดตล่าสุด: " + t;
       }
 
-      function fmtNum(n, dec = 0) {
+      function fmtNum(n, dec) {
         const v = Number(n || 0);
-        return dec > 0
-          ? v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec })
+        const d = dec || 0;
+        return d > 0
+          ? v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })
           : v.toLocaleString("en-US");
       }
 
-      function parseNum(v, fb = 0) {
-        if (v === null || v === undefined || v === "") return fb;
+      function parseNum(v, fb) {
+        const fallback = fb === undefined ? 0 : fb;
+        if (v === null || v === undefined || v === "") return fallback;
         const n = Number(String(v).replace(/,/g, "").replace(/[^\d.-]/g, ""));
-        return Number.isNaN(n) ? fb : n;
+        return Number.isNaN(n) ? fallback : n;
       }
 
       function cleanDate(v) {
@@ -507,13 +473,14 @@
         return [];
       }
 
-      function fetchWithTimeout(url, ms = 10000) {
+      function fetchWithTimeout(url, ms) {
+        const timeoutMs = ms || 10000;
         return new Promise((resolve, reject) => {
           const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
           const timer = setTimeout(() => {
             if (ctrl) ctrl.abort();
             reject(new Error("หมดเวลาการเชื่อมต่อ (Timeout)"));
-          }, ms);
+          }, timeoutMs);
 
           fetch(url, { cache: "no-store", redirect: "follow", signal: ctrl ? ctrl.signal : undefined })
             .then((r) => {
@@ -535,14 +502,15 @@
         });
       }
 
-      function fetchJsonp(url, ms = 10000) {
+      function fetchJsonp(url, ms) {
+        const timeoutMs = ms || 10000;
         return new Promise((resolve, reject) => {
           const cbName = "__hetai_cb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
           const script = document.createElement("script");
           const timer = setTimeout(() => {
             cleanup();
             reject(new Error("JSONP Timeout"));
-          }, ms);
+          }, timeoutMs);
 
           function cleanup() {
             clearTimeout(timer);
@@ -566,7 +534,7 @@
       }
 
       async function loadSheetType(type) {
-        const url = `${WEB_APP_URL}?type=${type}&t=${Date.now()}`;
+        const url = WEB_APP_URL + "?type=" + encodeURIComponent(type) + "&t=" + Date.now();
         try {
           return await fetchWithTimeout(url, 10000);
         } catch (_) {
@@ -574,54 +542,63 @@
         }
       }
 
-      async function syncAll(showAlert = false) {
+      async function syncAll(showAlert) {
         if (syncing) return;
         syncing = true;
         setStatus("loading", "กำลังดึงข้อมูล Employees และ DailyData...");
         try {
-          const [empRaw, dailyRaw] = await Promise.all([
+          const results = await Promise.all([
             loadSheetType("employees"),
             loadSheetType("daily")
           ]);
+          const empArr = extractArr(results[0]);
+          const dailyArr = extractArr(results[1]);
 
-          const empArr = extractArr(empRaw);
-          employees = empArr.map((r) => ({
-            code: String(r.code || r.kid || r.KID || r["รหัสพนักงาน"] || "").trim(),
-            name: String(r.name || r.Name || r["ชื่อ-นามสกุล"] || r["ชื่อ"] || "").trim(),
-            position: String(r.position || r.Position || r["ประเภทรถ"] || "4W Driver").trim(),
-            dc: String(r.dc || r.DC || r.station || r["สถานี"] || "ไม่ระบุสถานี").trim() || "ไม่ระบุสถานี",
-            region: String(r.region || r.Region || r.hr || r["Region"] || "ไม่ระบุ Region").trim() || "ไม่ระบุ Region",
-            salary: parseNum(r.salary ?? r.rate ?? r.delFee ?? r["เลท"], 13),
-            bank: String(r.bank || r["ธนาคาร"] || "-").trim(),
-            accNo: String(r.accNo ?? r.accountNo ?? r["เลขที่บัญชี"] || "-").trim(),
-            status: String(r.status || r["สถานะ"] || "ทำงานอยู่").trim()
-          })).filter((x) => x.code);
+          employees = empArr.map((r) => {
+            const rawRate = r.salary !== undefined ? r.salary : (r.rate !== undefined ? r.rate : (r.delFee !== undefined ? r.delFee : r["เลท"]));
+            const rawAcc = r.accNo !== undefined ? r.accNo : (r.accountNo !== undefined ? r.accountNo : r["เลขที่บัญชี"]);
+            return {
+              code: String(r.code || r.kid || r.KID || r["รหัสพนักงาน"] || "").trim(),
+              name: String(r.name || r.Name || r["ชื่อ-นามสกุล"] || r["ชื่อ"] || "").trim(),
+              position: String(r.position || r.Position || r["ประเภทรถ"] || "4W Driver").trim(),
+              dc: String(r.dc || r.DC || r.station || r["สถานี"] || "ไม่ระบุสถานี").trim() || "ไม่ระบุสถานี",
+              region: String(r.region || r.Region || r.hr || r["Region"] || "ไม่ระบุ Region").trim() || "ไม่ระบุ Region",
+              salary: parseNum(rawRate, 13),
+              bank: String(r.bank || r["ธนาคาร"] || "-").trim(),
+              accNo: String(rawAcc || "-").trim(),
+              status: String(r.status || r["สถานะ"] || "ทำงานอยู่").trim()
+            };
+          }).filter((x) => x.code);
 
-          const dailyArr = extractArr(dailyRaw);
           spreadsheetData = dailyArr.map((r) => {
             const code = String(r.code || r.kid || r.KID || r["รหัสพนักงาน"] || "").trim();
             const m = employees.find((e) => e.code === code) || {};
-            const pieces = parseNum(
-              r.rawCost ?? r.conDel ?? r.con_del ?? r["Con DEL"] ?? r.pieces ?? r["จำนวนชิ้น"] ?? r["POD"],
-              0
+            const rawPieces = r.rawCost !== undefined ? r.rawCost : (
+              r.conDel !== undefined ? r.conDel : (
+                r.con_del !== undefined ? r.con_del : (
+                  r["Con DEL"] !== undefined ? r["Con DEL"] : (
+                    r.pieces !== undefined ? r.pieces : (r["จำนวนชิ้น"] || r["POD"])
+                  )
+                )
+              )
             );
             return {
               date: cleanDate(r.date || r.Date || r["วันที่"]),
-              code,
+              code: code,
               name: String(r.name || r.Name || r["ชื่อ-นามสกุล"] || m.name || "ไม่ระบุชื่อ").trim(),
               region: String(r.region || r.Region || m.region || "ไม่ระบุ Region").trim() || "ไม่ระบุ Region",
               position: String(r.position || r.Position || m.position || "4W Driver").trim(),
               dc: String(r.dc || r.DC || r.station || m.dc || "ไม่ระบุสถานี").trim() || "ไม่ระบุสถานี",
-              rawCost: pieces
+              rawCost: parseNum(rawPieces, 0)
             };
           }).filter((x) => x.code);
 
-          $("count-emp").textContent = fmtNum(employees.length);
-          $("count-daily").textContent = fmtNum(spreadsheetData.length);
+          el("count-emp").textContent = fmtNum(employees.length);
+          el("count-daily").textContent = fmtNum(spreadsheetData.length);
           populateDC();
           renderAll();
           stampNow();
-          setStatus("", `ซิงค์สำเร็จ: พนักงาน ${fmtNum(employees.length)} | รายวัน ${fmtNum(spreadsheetData.length)}`);
+          setStatus("", "ซิงค์สำเร็จ: พนักงาน " + fmtNum(employees.length) + " | รายวัน " + fmtNum(spreadsheetData.length));
         } catch (err) {
           setStatus("error", "เชื่อมต่อไม่สำเร็จ: " + err.message);
           if (showAlert) alert("ดึงข้อมูลไม่สำเร็จ: " + err.message);
@@ -636,14 +613,14 @@
       }
 
       function populateDC() {
-        const sel = $("filter-dashboard-dc");
+        const sel = el("filter-dashboard-dc");
         if (!sel) return;
         const prev = sel.value || "ALL";
         const set = new Set();
         spreadsheetData.forEach((r) => set.add(r.dc || "ไม่ระบุสถานี"));
-        sel.innerHTML = `<option value="ALL">ทุกสถานี</option>` +
-          [...set].sort().map((dc) => `<option value="${dc}">${dc}</option>`).join("");
-        if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+        sel.innerHTML = '<option value="ALL">ทุกสถานี</option>' +
+          Array.from(set).sort().map((dc) => '<option value="' + dc + '">' + dc + "</option>").join("");
+        if (Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
       }
 
       function groupSummary(rows, keyName) {
@@ -660,12 +637,48 @@
         return Object.values(map).map((x) => {
           const avg = x.days > 0 ? x.pod / x.days : 0;
           const tax = x.cost * 0.01;
-          return { key: x.key, peopleCount: x.people.size, days: x.days, pod: x.pod, avg, cost: x.cost, tax, net: x.cost - tax };
+          return { key: x.key, peopleCount: x.people.size, days: x.days, pod: x.pod, avg: avg, cost: x.cost, tax: tax, net: x.cost - tax };
         }).sort((a, b) => b.cost - a.cost);
       }
 
+      function paintSummaryTable(list, tbodyId, tfootId, emptyText, totals) {
+        const tb = el(tbodyId);
+        const tf = el(tfootId);
+        if (!list.length) {
+          tb.innerHTML = '<tr><td colspan="9" style="padding:18px;color:#9ca3af;">' + emptyText + "</td></tr>";
+          tf.innerHTML = "";
+          return;
+        }
+        tb.innerHTML = list.map((x, i) => (
+          "<tr>" +
+            '<td class="mono">' + (i + 1) + "</td>" +
+            '<td class="bold">' + x.key + "</td>" +
+            '<td class="mono c-blue bold">' + fmtNum(x.peopleCount) + "</td>" +
+            '<td class="mono">' + fmtNum(x.days) + "</td>" +
+            '<td class="mono c-amber bold">' + fmtNum(x.pod) + "</td>" +
+            '<td class="mono">' + fmtNum(x.avg, 2) + "</td>" +
+            '<td class="mono c-blue bold">' + fmtNum(x.cost) + "</td>" +
+            '<td class="mono c-red">' + fmtNum(x.tax, 2) + "</td>" +
+            '<td class="mono c-green bold">' + fmtNum(x.net, 2) + "</td>" +
+          "</tr>"
+        )).join("");
+
+        tf.innerHTML = (
+          "<tr>" +
+            '<td colspan="2" style="text-align:right;">GRAND TOTAL</td>' +
+            '<td class="c-blue">' + fmtNum(totals.people) + "</td>" +
+            "<td>" + fmtNum(totals.days) + "</td>" +
+            '<td class="c-amber">' + fmtNum(totals.pod) + "</td>" +
+            "<td>" + fmtNum(totals.avg, 2) + "</td>" +
+            '<td class="c-blue">' + fmtNum(totals.cost) + "</td>" +
+            '<td class="c-red">' + fmtNum(totals.tax, 2) + "</td>" +
+            '<td class="c-green">' + fmtNum(totals.net, 2) + "</td>' +
+          "</tr>"
+        );
+      }
+
       function renderDashboard() {
-        const dcSel = $("filter-dashboard-dc") ? $("filter-dashboard-dc").value : "ALL";
+        const dcSel = el("filter-dashboard-dc") ? el("filter-dashboard-dc").value : "ALL";
         const rows = dcSel === "ALL" ? spreadsheetData : spreadsheetData.filter((r) => (r.dc || "ไม่ระบุสถานี") === dcSel);
 
         const regList = groupSummary(rows, "region");
@@ -679,120 +692,90 @@
         const totalTax = totalCost * 0.01;
         const totalNet = totalCost - totalTax;
 
-        $("stat-total-people").textContent = fmtNum(totalPeople);
-        $("stat-total-pod").textContent = fmtNum(totalPod);
-        $("stat-total-cost").textContent = fmtNum(totalCost);
-        $("stat-total-tax").textContent = fmtNum(totalTax, 2);
-        $("stat-total-net").textContent = fmtNum(totalNet, 2);
+        el("stat-total-people").textContent = fmtNum(totalPeople);
+        el("stat-total-pod").textContent = fmtNum(totalPod);
+        el("stat-total-cost").textContent = fmtNum(totalCost);
+        el("stat-total-tax").textContent = fmtNum(totalTax, 2);
+        el("stat-total-net").textContent = fmtNum(totalNet, 2);
 
-        function paintTable(list, tbodyId, tfootId, emptyText) {
-          const tb = $(tbodyId), tf = $(tfootId);
-          if (!list.length) {
-            tb.innerHTML = `<tr><td colspan="9" style="padding:18px;color:#9ca3af;">${emptyText}</td></tr>`;
-            tf.innerHTML = "";
-            return;
-          }
-          tb.innerHTML = list.map((x, i) => `
-            <tr>
-              <td class="mono">${i + 1}</td>
-              <td class="bold">${x.key}</td>
-              <td class="mono c-blue bold">${fmtNum(x.peopleCount)}</td>
-              <td class="mono">${fmtNum(x.days)}</td>
-              <td class="mono c-amber bold">${fmtNum(x.pod)}</td>
-              <td class="mono">${fmtNum(x.avg, 2)}</td>
-              <td class="mono c-blue bold">${fmtNum(x.cost)}</td>
-              <td class="mono c-red">${fmtNum(x.tax, 2)}</td>
-              <td class="mono c-green bold">${fmtNum(x.net, 2)}</td>
-            </tr>
-          `).join("");
-          tf.innerHTML = `
-            <tr>
-              <td colspan="2" style="text-align:right;">GRAND TOTAL</td>
-              <td class="c-blue">${fmtNum(totalPeople)}</td>
-              <td>${fmtNum(totalDays)}</td>
-              <td class="c-amber">${fmtNum(totalPod)}</td>
-              <td>${fmtNum(totalAvg, 2)}</td>
-              <td class="c-blue">${fmtNum(totalCost)}</td>
-              <td class="c-red">${fmtNum(totalTax, 2)}</td>
-              <td class="c-green">${fmtNum(totalNet, 2)}</td>
-            </tr>
-          `;
-        }
-
-        paintTable(regList, "region-summary-tbody", "region-summary-tfoot", "ยังไม่มีข้อมูลสรุปตาม Region");
-        paintTable(dcList, "dc-summary-tbody", "dc-summary-tfoot", "ยังไม่มีข้อมูลสรุปตามสถานี");
+        const totals = { people: totalPeople, days: totalDays, pod: totalPod, avg: totalAvg, cost: totalCost, tax: totalTax, net: totalNet };
+        paintSummaryTable(regList, "region-summary-tbody", "region-summary-tfoot", "ยังไม่มีข้อมูลสรุปตาม Region", totals);
+        paintSummaryTable(dcList, "dc-summary-tbody", "dc-summary-tfoot", "ยังไม่มีข้อมูลสรุปตามสถานี", totals);
       }
 
       function renderDailyRaw() {
-        const dF = ($("filter-raw-date").value || "").trim().toLowerCase();
-        const cF = ($("filter-raw-code").value || "").trim().toLowerCase();
+        const dF = (el("filter-raw-date").value || "").trim().toLowerCase();
+        const cF = (el("filter-raw-code").value || "").trim().toLowerCase();
         const rows = spreadsheetData.filter((r) => {
-          const okD = !dF || r.date.toLowerCase().includes(dF);
-          const okC = !cF || r.code.toLowerCase().includes(cF) || r.name.toLowerCase().includes(cF) ||
-            r.region.toLowerCase().includes(cF) || r.dc.toLowerCase().includes(cF);
+          const okD = !dF || r.date.toLowerCase().indexOf(dF) >= 0;
+          const okC = !cF || r.code.toLowerCase().indexOf(cF) >= 0 || r.name.toLowerCase().indexOf(cF) >= 0 ||
+            r.region.toLowerCase().indexOf(cF) >= 0 || r.dc.toLowerCase().indexOf(cF) >= 0;
           return okD && okC;
         });
 
-        const tb = $("daily-raw-tbody"), tf = $("daily-raw-tfoot");
+        const tb = el("daily-raw-tbody");
+        const tf = el("daily-raw-tfoot");
         if (!rows.length) {
-          tb.innerHTML = `<tr><td colspan="10" style="padding:18px;color:#9ca3af;">ไม่พบข้อมูลรายการรายวัน</td></tr>`;
+          tb.innerHTML = '<tr><td colspan="10" style="padding:18px;color:#9ca3af;">ไม่พบข้อมูลรายการรายวัน</td></tr>';
           tf.innerHTML = "";
           return;
         }
-        let sPod = 0, sMoney = 0;
+        let sPod = 0;
+        let sMoney = 0;
         tb.innerHTML = rows.map((r, i) => {
           const rate = getRate(r.code);
           const money = r.rawCost * rate;
           sPod += r.rawCost;
           sMoney += money;
-          return `
-            <tr>
-              <td class="mono">${i + 1}</td>
-              <td class="mono bold">${r.date}</td>
-              <td class="mono c-blue bold">${r.code}</td>
-              <td class="bold">${r.name}</td>
-              <td class="c-amber bold">${r.region}</td>
-              <td>${r.position}</td>
-              <td class="c-cyan bold">${r.dc}</td>
-              <td class="mono c-amber bold">${fmtNum(r.rawCost)}</td>
-              <td class="mono">${rate}</td>
-              <td class="mono c-green bold">${fmtNum(money)}</td>
-            </tr>
-          `;
+          return (
+            "<tr>" +
+              '<td class="mono">' + (i + 1) + "</td>" +
+              '<td class="mono bold">' + r.date + "</td>" +
+              '<td class="mono c-blue bold">' + r.code + "</td>" +
+              '<td class="bold">' + r.name + "</td>" +
+              '<td class="c-amber bold">' + r.region + "</td>" +
+              "<td>" + r.position + "</td>" +
+              '<td class="c-cyan bold">' + r.dc + "</td>" +
+              '<td class="mono c-amber bold">' + fmtNum(r.rawCost) + "</td>" +
+              '<td class="mono">' + rate + "</td>" +
+              '<td class="mono c-green bold">' + fmtNum(money) + "</td>" +
+            "</tr>"
+          );
         }).join("");
-        tf.innerHTML = `
-          <tr>
-            <td colspan="7" style="text-align:right;">TOTAL (${fmtNum(rows.length)})</td>
-            <td class="c-amber">${fmtNum(sPod)}</td>
-            <td>-</td>
-            <td class="c-green">${fmtNum(sMoney)}</td>
-          </tr>
-        `;
+
+        tf.innerHTML = (
+          "<tr>" +
+            '<td colspan="7" style="text-align:right;">TOTAL (' + fmtNum(rows.length) + ")</td>" +
+            '<td class="c-amber">' + fmtNum(sPod) + "</td>" +
+            "<td>-</td>" +
+            '<td class="c-green">' + fmtNum(sMoney) + "</td>" +
+          "</tr>"
+        );
       }
 
       function renderEmployees() {
-        const tb = $("employee-directory-tbody");
+        const tb = el("employee-directory-tbody");
         if (!employees.length) {
-          tb.innerHTML = `<tr><td colspan="9" style="padding:18px;color:#9ca3af;">ยังไม่มีข้อมูลพนักงาน</td></tr>`;
+          tb.innerHTML = '<tr><td colspan="9" style="padding:18px;color:#9ca3af;">ยังไม่มีข้อมูลพนักงาน</td></tr>';
           return;
         }
-        tb.innerHTML = employees.map((e) => `
-          <tr>
-            <td class="mono c-blue bold">${e.code}</td>
-            <td class="bold">${e.name}</td>
-            <td class="c-amber bold">${e.region}</td>
-            <td class="mono">${e.position}</td>
-            <td class="mono c-cyan bold">${e.dc}</td>
-            <td>${e.bank}</td>
-            <td class="mono c-blue">${e.accNo}</td>
-            <td class="mono c-amber bold">${fmtNum(e.salary)}</td>
-            <td>${e.status}</td>
-          </tr>
-        `).join("");
+        tb.innerHTML = employees.map((e) => (
+          "<tr>" +
+            '<td class="mono c-blue bold">' + e.code + "</td>" +
+            '<td class="bold">' + e.name + "</td>" +
+            '<td class="c-amber bold">' + e.region + "</td>" +
+            '<td class="mono">' + e.position + "</td>" +
+            '<td class="mono c-cyan bold">' + e.dc + "</td>" +
+            "<td>" + e.bank + "</td>" +
+            '<td class="mono c-blue">' + e.accNo + "</td>" +
+            '<td class="mono c-amber bold">' + fmtNum(e.salary) + "</td>" +
+            "<td>" + e.status + "</td>" +
+          "</tr>"
+        )).join("");
       }
 
       function renderMatrix() {
-        const dates = [...new Set(spreadsheetData.map((r) => r.date))].filter((d) => d && d !== "ไม่ระบุวันที่").sort();
+        const dates = Array.from(new Set(spreadsheetData.map((r) => r.date))).filter((d) => d && d !== "ไม่ระบุวันที่").sort();
         const map = {};
         spreadsheetData.forEach((r) => {
           if (!map[r.code]) {
@@ -803,88 +786,103 @@
           map[r.code].daily[r.date].cost += r.rawCost * map[r.code].rate;
         });
 
-        const f = ($("filter-matrix-code").value || "").trim().toLowerCase();
+        const f = (el("filter-matrix-code").value || "").trim().toLowerCase();
         const list = Object.values(map).filter((x) =>
-          !f || x.code.toLowerCase().includes(f) || x.name.toLowerCase().includes(f) || x.dc.toLowerCase().includes(f)
+          !f || x.code.toLowerCase().indexOf(f) >= 0 || x.name.toLowerCase().indexOf(f) >= 0 || x.dc.toLowerCase().indexOf(f) >= 0
         );
 
-        let h1 = `<tr>
-          <th rowspan="2">ลำดับ</th><th rowspan="2">รหัสพนักงาน</th><th rowspan="2">ชื่อ-นามสกุล</th>
-          <th rowspan="2">ประเภทรถ</th><th rowspan="2">สถานี</th>`;
-        dates.forEach((d) => { h1 += `<th colspan="2">${d}</th>`; });
-        h1 += `<th rowspan="2">วันทำงาน</th><th rowspan="2">Total POD</th><th rowspan="2">Total Cost</th></tr>`;
+        let h1 = '<tr><th rowspan="2">ลำดับ</th><th rowspan="2">รหัสพนักงาน</th><th rowspan="2">ชื่อ-นามสกุล</th><th rowspan="2">ประเภทรถ</th><th rowspan="2">สถานี</th>';
+        dates.forEach((d) => { h1 += '<th colspan="2">' + d + "</th>"; });
+        h1 += '<th rowspan="2">วันทำงาน</th><th rowspan="2">Total POD</th><th rowspan="2">Total Cost</th></tr>';
 
-        let h2 = `<tr>`;
-        dates.forEach(() => { h2 += `<th>ชิ้น</th><th>Cost</th>`; });
-        h2 += `</tr>`;
-        $("matrix-thead").innerHTML = h1 + h2;
+        let h2 = "<tr>";
+        dates.forEach(() => { h2 += "<th>ชิ้น</th><th>Cost</th>"; });
+        h2 += "</tr>";
+        el("matrix-thead").innerHTML = h1 + h2;
 
-        const tb = $("matrix-tbody"), tf = $("matrix-tfoot");
+        const tb = el("matrix-tbody");
+        const tf = el("matrix-tfoot");
         if (!list.length) {
-          tb.innerHTML = `<tr><td colspan="${8 + dates.length * 2}" style="padding:18px;color:#9ca3af;">ไม่พบข้อมูลยอดวิ่งรายวัน</td></tr>`;
+          tb.innerHTML = '<tr><td colspan="' + (8 + dates.length * 2) + '" style="padding:18px;color:#9ca3af;">ไม่พบข้อมูลยอดวิ่งรายวัน</td></tr>';
           tf.innerHTML = "";
           return;
         }
 
-        let gDays = 0, gPod = 0, gCost = 0;
+        let gDays = 0;
+        let gPod = 0;
+        let gCost = 0;
         const dTot = {};
-        dates.forEach((d) => (dTot[d] = { pod: 0, cost: 0 }));
+        dates.forEach((d) => { dTot[d] = { pod: 0, cost: 0 }; });
 
         tb.innerHTML = list.map((emp, idx) => {
-          let eDays = 0, ePod = 0, eCost = 0;
+          let eDays = 0;
+          let ePod = 0;
+          let eCost = 0;
           let cells = "";
           dates.forEach((d) => {
             const cell = emp.daily[d];
             if (cell && cell.pod > 0) {
-              eDays += 1; ePod += cell.pod; eCost += cell.cost;
-              dTot[d].pod += cell.pod; dTot[d].cost += cell.cost;
-              cells += `<td class="mono c-amber bold">${fmtNum(cell.pod)}</td><td class="mono c-blue">${fmtNum(cell.cost)}</td>`;
+              eDays += 1;
+              ePod += cell.pod;
+              eCost += cell.cost;
+              dTot[d].pod += cell.pod;
+              dTot[d].cost += cell.cost;
+              cells += '<td class="mono c-amber bold">' + fmtNum(cell.pod) + '</td><td class="mono c-blue">' + fmtNum(cell.cost) + "</td>";
             } else {
-              cells += `<td style="color:#d1d5db;">-</td><td style="color:#d1d5db;">-</td>`;
+              cells += '<td style="color:#d1d5db;">-</td><td style="color:#d1d5db;">-</td>';
             }
           });
-          gDays += eDays; gPod += ePod; gCost += eCost;
-          return `
-            <tr>
-              <td class="mono">${idx + 1}</td>
-              <td class="mono c-blue bold">${emp.code}</td>
-              <td class="bold">${emp.name}</td>
-              <td>${emp.position}</td>
-              <td class="c-cyan bold">${emp.dc}</td>
-              ${cells}
-              <td class="mono bold">${eDays}</td>
-              <td class="mono c-amber bold">${fmtNum(ePod)}</td>
-              <td class="mono c-green bold">${fmtNum(eCost)}</td>
-            </tr>
-          `;
+          gDays += eDays;
+          gPod += ePod;
+          gCost += eCost;
+          return (
+            "<tr>" +
+              '<td class="mono">' + (idx + 1) + "</td>" +
+              '<td class="mono c-blue bold">' + emp.code + "</td>" +
+              '<td class="bold">' + emp.name + "</td>" +
+              "<td>" + emp.position + "</td>" +
+              '<td class="c-cyan bold">' + emp.dc + "</td>" +
+              cells +
+              '<td class="mono bold">' + eDays + "</td>" +
+              '<td class="mono c-amber bold">' + fmtNum(ePod) + "</td>" +
+              '<td class="mono c-green bold">' + fmtNum(eCost) + "</td>" +
+            "</tr>"
+          );
         }).join("");
 
         let fCells = "";
         dates.forEach((d) => {
-          fCells += `<td class="c-amber">${fmtNum(dTot[d].pod)}</td><td class="c-blue">${fmtNum(dTot[d].cost)}</td>`;
+          fCells += '<td class="c-amber">' + fmtNum(dTot[d].pod) + '</td><td class="c-blue">' + fmtNum(dTot[d].cost) + "</td>";
         });
-        tf.innerHTML = `
-          <tr>
-            <td colspan="5" style="text-align:right;">Grand Total</td>
-            ${fCells}
-            <td>${fmtNum(gDays)}</td>
-            <td class="c-amber">${fmtNum(gPod)}</td>
-            <td class="c-green">${fmtNum(gCost)}</td>
-          </tr>
-        `;
+        tf.innerHTML = (
+          "<tr>" +
+            '<td colspan="5" style="text-align:right;">Grand Total</td>' +
+            fCells +
+            "<td>" + fmtNum(gDays) + "</td>" +
+            '<td class="c-amber">' + fmtNum(gPod) + "</td>" +
+            '<td class="c-green">' + fmtNum(gCost) + "</td>" +
+          "</tr>"
+        );
       }
 
       function getBillingRows() {
-        const f = ($("filter-code").value || "").trim().toLowerCase();
+        const f = (el("filter-code").value || "").trim().toLowerCase();
         const map = {};
         spreadsheetData.forEach((r) => {
           const m = employees.find((e) => e.code === r.code) || {};
           if (!map[r.code]) {
             map[r.code] = {
-              code: r.code, name: r.name || m.name || "-", region: r.region || m.region || "-",
-              dc: r.dc || m.dc || "-", position: r.position || m.position || "4W Driver",
-              bank: m.bank || "-", accNo: m.accNo || "-", rate: getRate(r.code),
-              days: 0, pod: 0, total: 0
+              code: r.code,
+              name: r.name || m.name || "-",
+              region: r.region || m.region || "-",
+              dc: r.dc || m.dc || "-",
+              position: r.position || m.position || "4W Driver",
+              bank: m.bank || "-",
+              accNo: m.accNo || "-",
+              rate: getRate(r.code),
+              days: 0,
+              pod: 0,
+              total: 0
             };
           }
           map[r.code].days += 1;
@@ -892,54 +890,64 @@
           map[r.code].total += r.rawCost * map[r.code].rate;
         });
         return Object.values(map).filter((x) =>
-          !f || x.code.toLowerCase().includes(f) || x.name.toLowerCase().includes(f) ||
-          x.region.toLowerCase().includes(f) || x.dc.toLowerCase().includes(f)
+          !f || x.code.toLowerCase().indexOf(f) >= 0 || x.name.toLowerCase().indexOf(f) >= 0 ||
+          x.region.toLowerCase().indexOf(f) >= 0 || x.dc.toLowerCase().indexOf(f) >= 0
         );
       }
 
       function renderBilling() {
         const list = getBillingRows();
-        const tb = $("billing-tbody"), tf = $("billing-tfoot");
+        const tb = el("billing-tbody");
+        const tf = el("billing-tfoot");
         if (!list.length) {
-          tb.innerHTML = `<tr><td colspan="14" style="padding:18px;color:#9ca3af;">ไม่มีข้อมูลสำหรับสรุปใบวางบิล</td></tr>`;
+          tb.innerHTML = '<tr><td colspan="14" style="padding:18px;color:#9ca3af;">ไม่มีข้อมูลสำหรับสรุปใบวางบิล</td></tr>';
           tf.innerHTML = "";
           return;
         }
-        let sDays = 0, sPod = 0, sTot = 0, sTax = 0, sNet = 0;
+        let sDays = 0;
+        let sPod = 0;
+        let sTot = 0;
+        let sTax = 0;
+        let sNet = 0;
         tb.innerHTML = list.map((x, i) => {
           const tax = x.total * 0.01;
           const net = x.total - tax;
-          sDays += x.days; sPod += x.pod; sTot += x.total; sTax += tax; sNet += net;
-          return `
-            <tr>
-              <td class="mono">${i + 1}</td>
-              <td class="mono c-blue bold">${x.code}</td>
-              <td class="c-amber bold">${x.region}</td>
-              <td class="c-cyan bold">${x.dc}</td>
-              <td>${x.position}</td>
-              <td class="bold">${x.name}</td>
-              <td>${x.bank}</td>
-              <td class="mono c-blue">${x.accNo}</td>
-              <td class="mono bold">${x.days}</td>
-              <td class="mono c-amber bold">${fmtNum(x.pod)}</td>
-              <td class="mono">${x.rate}</td>
-              <td class="mono c-blue bold">${fmtNum(x.total)}</td>
-              <td class="mono c-red">${fmtNum(tax, 2)}</td>
-              <td class="mono c-green bold">${fmtNum(net, 2)}</td>
-            </tr>
-          `;
+          sDays += x.days;
+          sPod += x.pod;
+          sTot += x.total;
+          sTax += tax;
+          sNet += net;
+          return (
+            "<tr>" +
+              '<td class="mono">' + (i + 1) + "</td>" +
+              '<td class="mono c-blue bold">' + x.code + "</td>" +
+              '<td class="c-amber bold">' + x.region + "</td>" +
+              '<td class="c-cyan bold">' + x.dc + "</td>" +
+              "<td>" + x.position + "</td>" +
+              '<td class="bold">' + x.name + "</td>" +
+              "<td>" + x.bank + "</td>" +
+              '<td class="mono c-blue">' + x.accNo + "</td>" +
+              '<td class="mono bold">' + x.days + "</td>" +
+              '<td class="mono c-amber bold">' + fmtNum(x.pod) + "</td>" +
+              '<td class="mono">' + x.rate + "</td>" +
+              '<td class="mono c-blue bold">' + fmtNum(x.total) + "</td>" +
+              '<td class="mono c-red">' + fmtNum(tax, 2) + "</td>" +
+              '<td class="mono c-green bold">' + fmtNum(net, 2) + "</td>" +
+            "</tr>"
+          );
         }).join("");
-        tf.innerHTML = `
-          <tr>
-            <td colspan="8" style="text-align:right;">GRAND TOTAL</td>
-            <td>${fmtNum(sDays)}</td>
-            <td class="c-amber">${fmtNum(sPod)}</td>
-            <td>-</td>
-            <td class="c-blue">${fmtNum(sTot)}</td>
-            <td class="c-red">${fmtNum(sTax, 2)}</td>
-            <td class="c-green">${fmtNum(sNet, 2)}</td>
-          </tr>
-        `;
+
+        tf.innerHTML = (
+          "<tr>" +
+            '<td colspan="8" style="text-align:right;">GRAND TOTAL</td>' +
+            "<td>" + fmtNum(sDays) + "</td>" +
+            '<td class="c-amber">' + fmtNum(sPod) + "</td>" +
+            "<td>-</td>" +
+            '<td class="c-blue">' + fmtNum(sTot) + "</td>" +
+            '<td class="c-red">' + fmtNum(sTax, 2) + "</td>" +
+            '<td class="c-green">' + fmtNum(sNet, 2) + "</td>' +
+          "</tr>"
+        );
       }
 
       function renderAll() {
@@ -950,19 +958,9 @@
         renderBilling();
       }
 
-      function switchTab(tab) {
-        ["dashboard", "daily-input", "employees", "spreadsheet", "billing"].forEach((t) => {
-          const sec = $("tab-" + t);
-          const btn = $("nav-" + t);
-          if (sec) sec.classList.toggle("hidden", t !== tab);
-          if (btn) btn.classList.toggle("active", t === tab);
-        });
-        renderAll();
-      }
-
       function writeXlsx(rows, sheetName, fileName) {
         if (typeof XLSX === "undefined") {
-          alert("ไลบรารี Excel ยังไม่พร้อม");
+          alert("ไลบรารี Excel ยังไม่พร้อม กรุณารอสักครู่แล้วกดใหม่");
           return;
         }
         const ws = XLSX.utils.json_to_sheet(rows);
@@ -977,9 +975,9 @@
         const lines = list.map((x, i) => {
           const tax = (x.total * 0.01).toFixed(2);
           const net = (x.total * 0.99).toFixed(2);
-          return [i + 1, x.code, `"${x.region}"`, `"${x.dc}"`, x.position, `"${x.name}"`, x.bank, `"${x.accNo}"`, x.days, x.pod, x.rate, x.total, tax, net].join(",");
+          return [i + 1, x.code, '"' + x.region + '"', '"' + x.dc + '"', x.position, '"' + x.name + '"', x.bank, '"' + x.accNo + '"', x.days, x.pod, x.rate, x.total, tax, net].join(",");
         });
-        const blob = new Blob(["\uFEFF" + [headers.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+        const blob = new Blob(["\uFEFF" + [headers.join(",")].concat(lines).join("\n")], { type: "text/csv;charset=utf-8;" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = "Hetai_Billing_Summary.csv";
@@ -987,50 +985,39 @@
       }
 
       function bindEvents() {
-        document.querySelectorAll("[data-tab]").forEach((btn) => {
-          btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
-        });
-
-        $("btn-toggle-finance").addEventListener("click", () => {
-          const sub = $("finance-submenu");
-          const arr = $("finance-arrow");
-          sub.classList.toggle("hidden");
-          arr.textContent = sub.classList.contains("hidden") ? "▸" : "▾";
-        });
-
         ["btn-sync-side", "btn-sync-daily", "btn-sync-emp", "btn-sync-matrix"].forEach((id) => {
-          $(id).addEventListener("click", () => syncAll(true));
+          el(id).addEventListener("click", () => syncAll(true));
         });
 
-        $("btn-export-csv").addEventListener("click", exportCsv);
-        $("filter-dashboard-dc").addEventListener("change", renderDashboard);
-        $("btn-reset-dc").addEventListener("click", () => {
-          $("filter-dashboard-dc").value = "ALL";
+        el("btn-export-csv").addEventListener("click", exportCsv);
+        el("filter-dashboard-dc").addEventListener("change", renderDashboard);
+        el("btn-reset-dc").addEventListener("click", () => {
+          el("filter-dashboard-dc").value = "ALL";
           renderDashboard();
         });
 
-        $("filter-raw-date").addEventListener("input", renderDailyRaw);
-        $("filter-raw-code").addEventListener("input", renderDailyRaw);
-        $("btn-clear-raw").addEventListener("click", () => {
-          $("filter-raw-date").value = "";
-          $("filter-raw-code").value = "";
+        el("filter-raw-date").addEventListener("input", renderDailyRaw);
+        el("filter-raw-code").addEventListener("input", renderDailyRaw);
+        el("btn-clear-raw").addEventListener("click", () => {
+          el("filter-raw-date").value = "";
+          el("filter-raw-code").value = "";
           renderDailyRaw();
         });
 
-        $("filter-matrix-code").addEventListener("input", renderMatrix);
-        $("btn-clear-matrix").addEventListener("click", () => {
-          $("filter-matrix-code").value = "";
+        el("filter-matrix-code").addEventListener("input", renderMatrix);
+        el("btn-clear-matrix").addEventListener("click", () => {
+          el("filter-matrix-code").value = "";
           renderMatrix();
         });
 
-        $("filter-code").addEventListener("input", renderBilling);
-        $("btn-clear-billing").addEventListener("click", () => {
-          $("filter-code").value = "";
+        el("filter-code").addEventListener("input", renderBilling);
+        el("btn-clear-billing").addEventListener("click", () => {
+          el("filter-code").value = "";
           renderBilling();
         });
 
-        $("btn-exp-region").addEventListener("click", () => {
-          const dcSel = $("filter-dashboard-dc").value;
+        el("btn-exp-region").addEventListener("click", () => {
+          const dcSel = el("filter-dashboard-dc").value;
           const rows = dcSel === "ALL" ? spreadsheetData : spreadsheetData.filter((r) => r.dc === dcSel);
           writeXlsx(groupSummary(rows, "region").map((x, i) => ({
             "ลำดับ": i + 1, "Region": x.key, "จำนวนคน": x.peopleCount, "วันทำงานรวม": x.days,
@@ -1039,8 +1026,8 @@
           })), "Summary by Region", "Hetai_Summary_By_Region.xlsx");
         });
 
-        $("btn-exp-dc").addEventListener("click", () => {
-          const dcSel = $("filter-dashboard-dc").value;
+        el("btn-exp-dc").addEventListener("click", () => {
+          const dcSel = el("filter-dashboard-dc").value;
           const rows = dcSel === "ALL" ? spreadsheetData : spreadsheetData.filter((r) => r.dc === dcSel);
           writeXlsx(groupSummary(rows, "dc").map((x, i) => ({
             "ลำดับ": i + 1, "สถานี": x.key, "จำนวนคน": x.peopleCount, "วันทำงานรวม": x.days,
@@ -1049,15 +1036,15 @@
           })), "Summary by Station", "Hetai_Summary_By_Station.xlsx");
         });
 
-        $("btn-exp-matrix").addEventListener("click", () => {
+        el("btn-exp-matrix").addEventListener("click", () => {
           if (typeof XLSX === "undefined") return;
-          const ws = XLSX.utils.table_to_sheet($("matrix-table"));
+          const ws = XLSX.utils.table_to_sheet(el("matrix-table"));
           const wb = XLSX.utils.book_new();
           XLSX.utils.book_append_sheet(wb, ws, "Matrix Daily Report");
           XLSX.writeFile(wb, "Hetai_Matrix_Daily_Report.xlsx");
         });
 
-        $("btn-exp-billing").addEventListener("click", () => {
+        el("btn-exp-billing").addEventListener("click", () => {
           writeXlsx(getBillingRows().map((x, i) => {
             const tax = x.total * 0.01;
             return {
@@ -1069,16 +1056,14 @@
           }), "Billing Summary", "Hetai_Billing_Summary_Full.xlsx");
         });
 
-        $("btn-print-matrix").addEventListener("click", () => window.print());
-        $("btn-print-billing").addEventListener("click", () => window.print());
+        el("btn-print-matrix").addEventListener("click", () => window.print());
+        el("btn-print-billing").addEventListener("click", () => window.print());
       }
 
-      document.addEventListener("DOMContentLoaded", () => {
-        bindEvents();
-        stampNow();
-        switchTab("dashboard");
-        syncAll(false);
-      });
+      bindEvents();
+      stampNow();
+      renderAll();
+      syncAll(false);
     })();
   </script>
 </body>
