@@ -1,1310 +1,1095 @@
 <!DOCTYPE html>
-<html lang="th" class="light">
+<html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hetai Network & Fleet Operations Dashboard</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        hetaidark: '#f3f4f6',
-                        hetaisidebar: '#111827',
-                        hetaicard: '#ffffff',
-                        hetaiborder: '#e5e7eb',
-                        hetaiaccent: '#eab308'
-                    }
-                }
-            }
-        }
-    </script>
-    <!-- FontAwesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- SheetJS (xlsx) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <style>
-        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; color: #1f2937; }
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: #f3f4f6; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-        @media print {
-            @page { size: landscape; margin: 5mm; }
-            body { background: white !important; color: black !important; }
-            aside, header, button, .no-print { display: none !important; }
-            main { padding: 0 !important; width: 100% !important; }
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hetai Network & Fleet Operations Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      background: #f3f4f6;
+      color: #1f2937;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    button, select, input { font-family: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+
+    /* Header */
+    .topbar {
+      height: 56px;
+      background: #111827;
+      color: #fff;
+      border-bottom: 1px solid #1f2937;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      width: 32px; height: 32px; border-radius: 999px;
+      background: #fff; color: #111827; font-weight: 800; font-size: 12px;
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid #f59e0b;
+    }
+    .brand-title { font-size: 13px; font-weight: 700; }
+    .brand-sub { font-size: 10px; color: #9ca3af; }
+    .top-right { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+    .status-pill {
+      padding: 4px 10px; border-radius: 999px; font-weight: 600;
+      background: rgba(16,185,129,.15); color: #34d399; border: 1px solid rgba(16,185,129,.35);
+    }
+    .status-pill.loading {
+      background: rgba(245,158,11,.18); color: #fbbf24; border-color: rgba(245,158,11,.4);
+    }
+    .status-pill.error {
+      background: rgba(239,68,68,.18); color: #f87171; border-color: rgba(239,68,68,.4);
+    }
+    .muted-time { color: #9ca3af; font-family: monospace; font-size: 11px; }
+
+    /* Layout */
+    .shell { display: flex; flex: 1; min-height: calc(100vh - 56px); }
+    .sidebar {
+      width: 250px; background: #111827; color: #e5e7eb;
+      display: flex; flex-direction: column; justify-content: space-between; flex-shrink: 0;
+    }
+    .nav { padding: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; color: #d1d5db;
+      border: none; border-radius: 6px; padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-btn:hover { background: #1f2937; color: #fff; }
+    .nav-btn.active { background: #1f2937; color: #fff; font-weight: 700; }
+    .submenu { padding-left: 14px; display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
+    .side-foot { padding: 12px; border-top: 1px solid #1f2937; display: flex; flex-direction: column; gap: 8px; }
+    .btn-primary {
+      width: 100%; padding: 8px 12px; border-radius: 6px; border: none;
+      background: #2563eb; color: #fff; font-weight: 700; font-size: 12px;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary {
+      width: 100%; padding: 8px 12px; border-radius: 6px;
+      border: 1px solid #374151; background: #0f172a; color: #d1d5db; font-size: 12px;
+    }
+    .btn-secondary:hover { background: #1e293b; color: #fff; }
+
+    /* Main */
+    .main { flex: 1; padding: 20px; overflow-x: auto; display: flex; flex-direction: column; gap: 18px; }
+    .card {
+      background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
+      padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+    }
+    .debug-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; font-size: 12px; padding: 10px 16px;
+    }
+    .filter-row {
+      background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px;
+      padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      font-size: 12px; margin-bottom: 12px;
+    }
+    .filter-row input, .filter-row select {
+      border: 1px solid #d1d5db; border-radius: 6px; padding: 5px 10px;
+      background: #fff; color: #111827; font-size: 12px;
+    }
+    .btn-gray {
+      background: #e5e7eb; color: #374151; border: none; border-radius: 6px;
+      padding: 6px 12px; font-size: 12px; font-weight: 600;
+    }
+    .btn-gray:hover { background: #d1d5db; }
+    .btn-green {
+      background: #16a34a; color: #fff; border: none; border-radius: 6px;
+      padding: 7px 12px; font-size: 12px; font-weight: 700;
+    }
+    .btn-green:hover { background: #15803d; }
+    .btn-cyan {
+      background: #0891b2; color: #fff; border: none; border-radius: 6px;
+      padding: 7px 12px; font-size: 12px; font-weight: 700;
+    }
+
+    /* Stats */
+    .stats-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+    .stat-label { font-size: 11px; color: #6b7280; margin-bottom: 4px; }
+    .stat-val { font-size: 22px; font-weight: 800; font-family: monospace; }
+    .c-blue { color: #2563eb; }
+    .c-dark { color: #111827; }
+    .c-amber { color: #d97706; }
+    .c-red { color: #dc2626; }
+    .c-green { color: #16a34a; }
+    .c-cyan { color: #0e7490; }
+
+    /* Table */
+    .sec-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb;
+    }
+    .sec-title { font-size: 14px; font-weight: 700; color: #111827; margin: 0; }
+    .sec-sub { font-size: 12px; color: #6b7280; margin: 2px 0 0; }
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; }
+    th, td { border: 1px solid #e5e7eb; padding: 8px 6px; }
+    thead tr { background: #111827; color: #fff; font-family: monospace; font-size: 10px; }
+    tfoot tr { background: #f3f4f6; font-weight: 700; font-family: monospace; }
+    tbody tr:hover { background: #f9fafb; }
+    .mono { font-family: monospace; }
+    .bold { font-weight: 700; }
+
+    @media (max-width: 960px) {
+      .shell { flex-direction: column; }
+      .sidebar { width: 100%; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media print {
+      @page { size: landscape; margin: 5mm; }
+      .sidebar, .topbar, .debug-bar, .filter-row, .no-print { display: none !important; }
+      .main { padding: 0; }
+    }
+  </style>
 </head>
-<body class="bg-gray-100 text-slate-800 min-h-screen flex flex-col">
-
-    <!-- Top Header Bar -->
-    <header class="w-full bg-[#111827] border-b border-gray-800 h-14 px-4 flex items-center justify-between sticky top-0 z-50 text-white shadow-md">
-        <div class="flex items-center space-x-3">
-            <div class="w-8 h-8 rounded-full overflow-hidden bg-white shrink-0 border border-amber-500/50 flex items-center justify-center p-0.5 font-bold text-slate-900 text-xs">
-                HT
-            </div>
-            <div class="text-xs">
-                <div class="font-bold text-white tracking-wide">Hetai Network.</div>
-                <div class="text-slate-400 text-[10px]">泰网络 / HT-557970</div>
-            </div>
-        </div>
-        <div class="flex items-center space-x-3 text-xs">
-            <span id="sync-status-badge" class="bg-green-500/20 text-green-400 border border-green-500/30 px-2.5 py-1 rounded-full font-medium hidden sm:inline-block">
-                <i class="fa-solid fa-circle text-[6px] mr-1.5"></i> พร้อมเชื่อมต่อ Google Sheets
-            </span>
-            <span id="global-last-updated" class="font-mono text-slate-400 hidden md:inline-block">อัปเดตล่าสุด: -</span>
-        </div>
-    </header>
-
-    <div class="flex-1 flex flex-col lg:flex-row">
-        <!-- Sidebar Navigation -->
-        <aside class="w-full lg:w-64 bg-hetaisidebar border-r border-gray-800 flex flex-col shrink-0 min-h-[calc(100vh-3.5rem)] text-slate-100">
-            <nav class="flex-1 p-2 space-y-1 overflow-y-auto text-xs">
-                <button type="button" onclick="switchTab('dashboard')" id="nav-dashboard" class="w-full px-3 py-2.5 rounded bg-slate-800 text-white font-medium flex items-center space-x-3 transition cursor-pointer">
-                    <i class="fa-solid fa-house w-4 text-center text-amber-400"></i>
-                    <span>คอนโซล (Dashboard)</span>
-                </button>
-                <button type="button" onclick="switchTab('daily-input')" id="nav-daily-input" class="w-full px-3 py-2.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 flex items-center space-x-3 transition cursor-pointer">
-                    <i class="fa-solid fa-pen-to-square w-4 text-center text-yellow-400"></i>
-                    <span class="font-bold text-yellow-400">ดึงข้อมูล & ซิงค์รายวัน</span>
-                </button>
-                <button type="button" onclick="switchTab('employees')" id="nav-employees" class="w-full px-3 py-2.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 flex items-center space-x-3 transition cursor-pointer">
-                    <i class="fa-solid fa-users w-4 text-center text-blue-400"></i>
-                    <span>การจัดการพนักงาน</span>
-                </button>
-
-                <!-- Dropdown: การเงิน -->
-                <div class="pt-1">
-                    <button type="button" onclick="toggleMenu('finance')" class="w-full px-3 py-2.5 rounded text-slate-300 hover:text-white hover:bg-slate-800 flex items-center justify-between transition cursor-pointer">
-                        <div class="flex items-center space-x-3">
-                            <i class="fa-solid fa-wallet w-4 text-center text-cyan-400"></i>
-                            <span class="font-bold">การเงิน</span>
-                        </div>
-                        <i id="finance-chevron" class="fa-solid fa-chevron-down text-[10px] rotate-180 transition-transform"></i>
-                    </button>
-                    <div id="finance-submenu" class="pl-4 pt-1 space-y-1">
-                        <button type="button" onclick="switchTab('spreadsheet')" id="nav-spreadsheet" class="w-full px-3 py-2 rounded text-slate-400 hover:text-white hover:bg-slate-800 font-medium flex items-center space-x-2 transition cursor-pointer">
-                            <i class="fa-solid fa-table text-amber-400 text-[10px] w-4 text-center"></i>
-                            <span>Spreadsheet (เมทริกซ์รายวัน)</span>
-                        </button>
-                        <button type="button" onclick="switchTab('billing')" id="nav-billing" class="w-full px-3 py-2 rounded text-slate-400 hover:text-white hover:bg-slate-800 flex items-center space-x-2 transition cursor-pointer">
-                            <i class="fa-solid fa-file-invoice-dollar text-cyan-400 text-[10px] w-4 text-center"></i>
-                            <span>ใบวางบิลค่าขนส่ง (สรุปรายคน)</span>
-                        </button>
-                    </div>
-                </div>
-            </nav>
-
-            <div class="p-3 border-t border-gray-800 space-y-2">
-                <button type="button" onclick="fetchAllDataFromSheets(true)" class="w-full px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded flex items-center justify-center space-x-2 transition cursor-pointer">
-                    <i class="fa-solid fa-sync"></i>
-                    <span>ซิงค์ข้อมูลใหม่</span>
-                </button>
-                <button type="button" onclick="exportCSV()" class="w-full px-3 py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs rounded border border-gray-800 flex items-center justify-center space-x-2 transition cursor-pointer">
-                    <i class="fa-solid fa-download"></i>
-                    <span>Export CSV Data</span>
-                </button>
-            </div>
-        </aside>
-
-        <!-- Main Content Area -->
-        <main class="flex-1 max-w-full overflow-x-hidden p-4 lg:p-6 space-y-6 bg-gray-100">
-
-            <!-- แถบสถานะข้อมูลที่ดึงได้ -->
-            <div id="data-debug-bar" class="no-print bg-white border border-gray-200 rounded-lg px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 shadow-sm">
-                <div class="flex items-center gap-3 text-slate-600">
-                    <span><i class="fa-solid fa-database text-blue-600 mr-1"></i> พนักงานในระบบ: <strong id="count-emp" class="text-slate-900 font-mono">0</strong></span>
-                    <span>|</span>
-                    <span><i class="fa-solid fa-calendar-day text-amber-600 mr-1"></i> รายการรายวัน: <strong id="count-daily" class="text-slate-900 font-mono">0</strong></span>
-                </div>
-                <div id="sync-message" class="text-slate-500 font-medium">พร้อมใช้งาน (กด "ซิงค์ข้อมูลใหม่" เพื่อดึงข้อมูล)</div>
-            </div>
-
-            <!-- ==================== TAB 1: DASHBOARD ==================== -->
-            <div id="tab-dashboard" class="space-y-6">
-                <!-- ตัวกรองสถานีในหน้าคอนโซล -->
-                <div class="no-print bg-white border border-gray-200 rounded-lg px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div class="flex items-center gap-2">
-                        <span class="font-bold text-slate-700"><i class="fa-solid fa-location-dot text-cyan-600 mr-1"></i> กรองตามสถานี (DC):</span>
-                        <select id="filter-dashboard-dc" onchange="renderDashboardSummaries()" class="bg-gray-50 border border-gray-300 rounded px-3 py-1.5 text-slate-900 font-mono font-bold focus:outline-none focus:border-blue-500">
-                            <option value="ALL">ทุกสถานี</option>
-                        </select>
-                    </div>
-                    <button type="button" onclick="document.getElementById('filter-dashboard-dc').value='ALL'; renderDashboardSummaries();" class="px-3 py-1.5 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium cursor-pointer">
-                        <i class="fa-solid fa-rotate-right mr-1"></i> แสดงทุกสถานี
-                    </button>
-                </div>
-
-                <!-- การ์ดสรุปหลัก -->
-                <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
-                    <div class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-                        <div class="text-xs text-slate-500 uppercase mb-1">พนักงานรวม</div>
-                        <div class="text-2xl font-bold text-blue-600 font-mono" id="stat-total-people">0</div>
-                    </div>
-                    <div class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-                        <div class="text-xs text-slate-500 uppercase mb-1">POD ทั้งหมด</div>
-                        <div class="text-2xl font-bold text-slate-900 font-mono" id="stat-total-pod">0</div>
-                    </div>
-                    <div class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-                        <div class="text-xs text-slate-500 uppercase mb-1">Total Cost</div>
-                        <div class="text-2xl font-bold text-amber-600 font-mono" id="stat-total-cost">0</div>
-                    </div>
-                    <div class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-                        <div class="text-xs text-slate-500 uppercase mb-1">Total Tax 1%</div>
-                        <div class="text-2xl font-bold text-red-600 font-mono" id="stat-total-tax">0</div>
-                    </div>
-                    <div class="bg-white border border-gray-200 rounded-lg p-4 shadow-sm col-span-2 md:col-span-1">
-                        <div class="text-xs text-slate-500 uppercase mb-1">Net Paid</div>
-                        <div class="text-2xl font-bold text-green-600 font-mono" id="stat-total-net">0</div>
-                    </div>
-                </div>
-
-                <!-- ตารางสรุปจำนวนคน ชิ้นงาน POD และค่าใช้จ่าย อิงตาม Region -->
-                <div class="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-200 pb-3">
-                        <div>
-                            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-                                <i class="fa-solid fa-map-location-dot text-blue-600"></i> สรุปจำนวนคน ชิ้นงาน POD และค่าใช้จ่าย อิงตาม Region
-                            </h3>
-                            <p class="text-xs text-slate-500 mt-0.5">แยกสรุปตามกลุ่ม Region (จำนวนคน, วันทำงานรวม, POD รวม, POD เฉลี่ย, ค่าใช้จ่ายรวม, หัก ณ ที่จ่าย 1% และยอดจ่ายสุทธิ)</p>
-                        </div>
-                        <button type="button" onclick="exportRegionSummaryExcel()" class="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 self-start sm:self-auto cursor-pointer">
-                            <i class="fa-solid fa-file-excel"></i> Export สรุปตาม Region
-                        </button>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table id="region-summary-table" class="w-full text-center text-xs border-collapse border border-gray-300">
-                            <thead>
-                                <tr class="bg-[#111827] text-white uppercase font-mono text-[10px]">
-                                    <th class="p-2.5 border-r border-gray-700 w-12">ลำดับ</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-32 text-amber-300">Region</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-24 text-blue-300">จำนวนคน</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-24">วันทำงานรวม</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-28 text-amber-300">POD รวม</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-28 text-yellow-300">POD เฉลี่ย</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-32 text-blue-300">ค่าใช้จ่ายรวม</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-28 text-red-300">หัก ณ ที่จ่าย 1%</th>
-                                    <th class="p-2.5 w-32 text-green-300 font-bold">ยอดจ่ายสุทธิ</th>
-                                </tr>
-                            </thead>
-                            <tbody id="region-summary-tbody" class="divide-y divide-gray-200"></tbody>
-                            <tfoot id="region-summary-tfoot" class="bg-gray-100 font-bold text-slate-900 font-mono"></tfoot>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- ตารางสรุปจำนวนคน ชิ้นงาน POD และค่าใช้จ่าย อิงตามสถานี (DC) -->
-                <div class="bg-white border border-gray-200 rounded-lg p-5 shadow-sm space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-200 pb-3">
-                        <div>
-                            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
-                                <i class="fa-solid fa-warehouse text-cyan-600"></i> สรุปจำนวนคน ชิ้นงาน POD และค่าใช้จ่าย อิงตามสถานี (DC)
-                            </h3>
-                            <p class="text-xs text-slate-500 mt-0.5">แยกสรุปตามสถานี (จำนวนคน, วันทำงานรวม, POD รวม, POD เฉลี่ย, ค่าใช้จ่ายรวม, หัก ณ ที่จ่าย 1% และยอดจ่ายสุทธิ)</p>
-                        </div>
-                        <button type="button" onclick="exportDCSummaryExcel()" class="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 self-start sm:self-auto cursor-pointer">
-                            <i class="fa-solid fa-file-excel"></i> Export สรุปตามสถานี
-                        </button>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table id="dc-summary-table" class="w-full text-center text-xs border-collapse border border-gray-300">
-                            <thead>
-                                <tr class="bg-[#111827] text-white uppercase font-mono text-[10px]">
-                                    <th class="p-2.5 border-r border-gray-700 w-12">ลำดับ</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-32 text-cyan-300">สถานี</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-24 text-blue-300">จำนวนคน</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-24">วันทำงานรวม</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-28 text-amber-300">POD รวม</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-28 text-yellow-300">POD เฉลี่ย</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-32 text-blue-300">ค่าใช้จ่ายรวม</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-28 text-red-300">หัก ณ ที่จ่าย 1%</th>
-                                    <th class="p-2.5 w-32 text-green-300 font-bold">ยอดจ่ายสุทธิ</th>
-                                </tr>
-                            </thead>
-                            <tbody id="dc-summary-tbody" class="divide-y divide-gray-200"></tbody>
-                            <tfoot id="dc-summary-tfoot" class="bg-gray-100 font-bold text-slate-900 font-mono"></tfoot>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ==================== TAB 2: DAILY BATCH INPUT & GOOGLE SHEETS SYNC ==================== -->
-            <div id="tab-daily-input" class="hidden space-y-6">
-                <div class="bg-white border border-gray-200 rounded-lg p-6 space-y-4 shadow-sm">
-                    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b border-gray-200">
-                        <div>
-                            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                                <i class="fa-solid fa-cloud-arrow-down text-blue-600"></i> ซิงค์ข้อมูลจาก Google Sheets (รายวัน / Con DEL)
-                            </h2>
-                            <p class="text-xs text-slate-500 mt-1">แสดงรายการวิ่งงานรายวันทั้งหมดที่ดึงมาจากชีต DailyData (คำนวณตรงตามจำนวนชิ้น × เลท)</p>
-                        </div>
-                        <button type="button" onclick="fetchAllDataFromSheets(true)" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-2 cursor-pointer">
-                            <i class="fa-solid fa-sync"></i> ซิงค์ข้อมูลทั้งหมด (พนักงาน + รายวัน)
-                        </button>
-                    </div>
-
-                    <div class="bg-gray-50 p-3 rounded-lg border border-gray-200 flex flex-wrap items-center gap-4 text-xs">
-                        <div class="flex items-center space-x-2">
-                            <span class="font-bold text-slate-700"><i class="fa-solid fa-filter text-amber-500 mr-1"></i> กรองข้อมูลรายวัน:</span>
-                        </div>
-                        <div class="flex items-center space-x-1.5">
-                            <label class="text-slate-500">วันที่:</label>
-                            <input type="text" id="filter-raw-date" oninput="renderDailyRawTable()" placeholder="เช่น 23/11/26" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-36 focus:outline-none focus:border-amber-500">
-                        </div>
-                        <div class="flex items-center space-x-1.5">
-                            <label class="text-slate-500">รหัส / ชื่อ / Region / สถานี:</label>
-                            <input type="text" id="filter-raw-code" oninput="renderDailyRawTable()" placeholder="เช่น 70000150 หรือ BKKE1" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
-                        </div>
-                        <button type="button" onclick="document.getElementById('filter-raw-date').value=''; document.getElementById('filter-raw-code').value=''; renderDailyRawTable();" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium cursor-pointer">
-                            <i class="fa-solid fa-rotate-right mr-1"></i> ล้างตัวกรอง
-                        </button>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-center text-[11px] border-collapse border border-gray-300">
-                            <thead>
-                                <tr class="bg-[#111827] text-white uppercase font-mono text-[10px]">
-                                    <th class="p-2.5 border-r border-gray-700 w-12">ลำดับ</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-28">วันที่</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-24">รหัสพนักงาน</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-44">ชื่อ-นามสกุล</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-24 text-amber-300">Region</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-28">ประเภทรถ</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-16 text-cyan-300">สถานี</th>
-                                    <th class="p-2.5 border-r border-gray-700 text-amber-300 w-24">จำนวนชิ้น</th>
-                                    <th class="p-2.5 border-r border-gray-700 text-yellow-300 w-16">เลท</th>
-                                    <th class="p-2.5 text-green-300 w-28">ยอดเงิน</th>
-                                </tr>
-                            </thead>
-                            <tbody id="daily-raw-tbody" class="divide-y divide-gray-200"></tbody>
-                            <tfoot id="daily-raw-tfoot" class="bg-gray-100 font-bold text-slate-900 font-mono"></tfoot>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ==================== TAB 3: EMPLOYEE MANAGEMENT ==================== -->
-            <div id="tab-employees" class="hidden space-y-6">
-                <div class="bg-white border border-gray-200 rounded-lg p-6 space-y-4 shadow-sm">
-                    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b border-gray-200">
-                        <div>
-                            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                                <i class="fa-solid fa-users text-blue-600"></i> การจัดการพนักงานและบัญชีธนาคาร
-                            </h2>
-                            <p class="text-xs text-slate-500 mt-1">รายชื่อพนักงาน Region ธนาคาร เลขที่บัญชี เลท และสถานะการทำงาน</p>
-                        </div>
-                        <button type="button" onclick="fetchAllDataFromSheets(true)" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
-                            <i class="fa-solid fa-sync"></i> ซิงค์พนักงานจาก Sheet
-                        </button>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-center text-xs border-collapse">
-                            <thead>
-                                <tr class="bg-gray-50 text-slate-600 border-b border-gray-200 uppercase font-mono text-[11px]">
-                                    <th class="p-3 border-r border-gray-200 w-28">รหัสพนักงาน (KID)</th>
-                                    <th class="p-3 border-r border-gray-200 text-center w-48">ชื่อ-นามสกุล (Name)</th>
-                                    <th class="p-3 border-r border-gray-200 text-amber-600 w-24">Region</th>
-                                    <th class="p-3 border-r border-gray-200 w-28">ประเภทรถ (Position)</th>
-                                    <th class="p-3 border-r border-gray-200 text-cyan-700 w-20">สถานี (DC)</th>
-                                    <th class="p-3 border-r border-gray-200 text-blue-600 w-32">ธนาคาร</th>
-                                    <th class="p-3 border-r border-gray-200 text-blue-600 w-36">เลขที่บัญชี</th>
-                                    <th class="p-3 border-r border-gray-200 text-amber-600 w-24">เลท (Del Fee)</th>
-                                    <th class="p-3 w-20">สถานะ</th>
-                                </tr>
-                            </thead>
-                            <tbody id="employee-directory-tbody" class="divide-y divide-gray-200"></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ==================== TAB 4: SPREADSHEET (เมทริกซ์รายวัน) ==================== -->
-            <div id="tab-spreadsheet" class="hidden space-y-6">
-                <div class="bg-white border border-gray-200 rounded-lg p-6 space-y-4 shadow-sm">
-                    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b border-gray-200">
-                        <div>
-                            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                                <i class="fa-solid fa-table text-amber-500"></i> รายงานผลงานวิ่งงานรายวัน (Matrix View by Date)
-                            </h2>
-                            <p class="text-xs text-slate-500 mt-1">แสดงผลงานแยกตามวันที่ (ชิ้นงาน / ยอดเงิน) คำนวณตรงตามจำนวนชิ้น × เลท พร้อมสรุปยอดรวมแต่ละคน</p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="fetchAllDataFromSheets(true)" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid fa-sync"></i> ซิงค์รายวัน
-                            </button>
-                            <button type="button" onclick="exportMatrixExcel()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid fa-file-excel"></i> ส่งออก Excel เมทริกซ์
-                            </button>
-                            <button type="button" onclick="window.print()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid fa-print"></i> พิมพ์ / PDF (แนวนอน)
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="no-print bg-gray-50 p-3 rounded-lg border border-gray-200 flex flex-wrap items-center gap-4 text-xs">
-                        <div class="flex items-center space-x-2">
-                            <span class="font-bold text-slate-700"><i class="fa-solid fa-filter text-amber-500 mr-1"></i> ค้นหารหัส / ชื่อ / สถานี:</span>
-                        </div>
-                        <div class="flex items-center space-x-1.5">
-                            <input type="text" id="filter-matrix-code" oninput="renderMatrixTable()" placeholder="เช่น 70000150 หรือ TPR" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
-                        </div>
-                        <button type="button" onclick="document.getElementById('filter-matrix-code').value=''; renderMatrixTable();" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium cursor-pointer">
-                            <i class="fa-solid fa-rotate-right mr-1"></i> ล้างตัวกรอง
-                        </button>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table id="matrix-table" class="w-full text-center text-[11px] border-collapse border border-gray-300">
-                            <thead id="matrix-thead"></thead>
-                            <tbody id="matrix-tbody" class="divide-y divide-gray-200"></tbody>
-                            <tfoot id="matrix-tfoot" class="bg-gray-100 font-bold text-slate-900 font-mono"></tfoot>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ==================== TAB 5: BILLING STATEMENT ==================== -->
-            <div id="tab-billing" class="hidden space-y-6">
-                <div class="bg-white border border-gray-200 rounded-lg p-6 space-y-4 shadow-sm">
-                    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b border-gray-200">
-                        <div>
-                            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                                <i class="fa-solid fa-file-invoice-dollar text-cyan-600"></i> รายการค่ารับส่งพนักงาน (SF Intra-City Settlement & Payroll - สรุปรายคน)
-                            </h2>
-                            <p class="text-xs text-slate-500 mt-1">รอบการทำงาน: Payroll Week 46 | สรุปรายคน มีเลขที่บัญชี + หัก ณ ที่จ่าย 1% (คำนวณตรงตามจำนวนชิ้น × เลท)</p>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="exportToExcel()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid fa-file-excel"></i> ส่งออกเป็น Excel (แนวนอน)
-                            </button>
-                            <button type="button" onclick="window.print()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid fa-print"></i> พิมพ์ / PDF (แนวนอน)
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="no-print bg-gray-50 p-3 rounded-lg border border-gray-200 flex flex-wrap items-center gap-4 text-xs">
-                        <div class="flex items-center space-x-2">
-                            <span class="font-bold text-slate-700"><i class="fa-solid fa-filter text-amber-500 mr-1"></i> ตัวกรองข้อมูล:</span>
-                        </div>
-                        <div class="flex items-center space-x-1.5">
-                            <label class="text-slate-500">รหัส / Region / สถานี:</label>
-                            <input type="text" id="filter-code" oninput="renderBillingTable()" placeholder="เช่น 70000150 หรือ TPR" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
-                        </div>
-                        <button type="button" onclick="resetFilters()" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium cursor-pointer">
-                            <i class="fa-solid fa-rotate-right mr-1"></i> ล้างตัวกรอง
-                        </button>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table id="billing-table-element" class="w-full text-center text-[11px] border-collapse border border-gray-300">
-                            <thead>
-                                <tr class="bg-[#111827] text-white uppercase font-mono text-[10px]">
-                                    <th class="p-2.5 border-r border-gray-700 w-10">ลำดับ</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-24">รหัสพนักงาน</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-20 text-amber-300">Region</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-16 text-cyan-300">สถานี</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-24">ประเภทรถ</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-40 text-center">ชื่อ-นามสกุล</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-24 text-blue-300">ธนาคาร</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-32 text-blue-300">เลขที่บัญชี</th>
-                                    <th class="p-2.5 border-r border-gray-700 w-16">วันทำงาน</th>
-                                    <th class="p-2.5 border-r border-gray-700 text-amber-300 w-28">รายได้จริง (Con DEL)</th>
-                                    <th class="p-2.5 border-r border-gray-700 text-yellow-300 w-16">เลท</th>
-                                    <th class="p-2.5 border-r border-gray-700 text-blue-300 font-bold w-28">ยอดรวม</th>
-                                    <th class="p-2.5 border-r border-gray-700 text-red-300 w-24">หัก ณ ที่จ่าย 1%</th>
-                                    <th class="p-2.5 text-green-300 font-bold w-28">ยอดจ่ายสุทธิ</th>
-                                </tr>
-                            </thead>
-                            <tbody id="billing-tbody" class="divide-y divide-gray-200"></tbody>
-                            <tfoot id="billing-tfoot" class="bg-gray-100 font-bold text-slate-900 font-mono"></tfoot>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-        </main>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">HT</div>
+      <div>
+        <div class="brand-title">Hetai Network.</div>
+        <div class="brand-sub">泰网络 / HT-557970</div>
+      </div>
     </div>
+    <div class="top-right">
+      <span id="sync-status-badge" class="status-pill">พร้อมใช้งาน</span>
+      <span id="global-last-updated" class="muted-time">อัปเดตล่าสุด: -</span>
+    </div>
+  </header>
 
-    <!-- Script Engine -->
-    <script>
-        let lastUpdatedTime = "-";
-        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwN2cAzkZr4dUIeeOcTgh790IWGDoA5G8nI5LEjiAnIuvtNKp239CJIvhWnd73dj-vF5g/exec";
+  <div class="shell">
+    <aside class="sidebar">
+      <nav class="nav">
+        <button type="button" class="nav-btn active" data-tab="dashboard" id="nav-dashboard">
+          <span>คอนโซล (Dashboard)</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="daily-input" id="nav-daily-input">
+          <span style="color:#facc15;font-weight:700;">ดึงข้อมูล &amp; ซิงค์รายวัน</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="employees" id="nav-employees">
+          <span>การจัดการพนักงาน</span>
+        </button>
+        <div>
+          <button type="button" class="nav-btn" id="btn-toggle-finance">
+            <span style="font-weight:700;">การเงิน</span>
+            <span id="finance-arrow">▾</span>
+          </button>
+          <div class="submenu" id="finance-submenu">
+            <button type="button" class="nav-btn" data-tab="spreadsheet" id="nav-spreadsheet">
+              <span>Spreadsheet (เมทริกซ์รายวัน)</span>
+            </button>
+            <button type="button" class="nav-btn" data-tab="billing" id="nav-billing">
+              <span>ใบวางบิลค่าขนส่ง (สรุปรายคน)</span>
+            </button>
+          </div>
+        </div>
+      </nav>
 
-        let employees = [];
-        let spreadsheetData = [];
-        let isSyncing = false;
+      <div class="side-foot">
+        <button type="button" class="btn-primary" id="btn-sync-side">ซิงค์ข้อมูลใหม่</button>
+        <button type="button" class="btn-secondary" id="btn-export-csv">Export CSV Data</button>
+      </div>
+    </aside>
 
-        function setSyncStatus(type, msg) {
-            const badge = document.getElementById('sync-status-badge');
-            const msgEl = document.getElementById('sync-message');
-            if (msgEl) msgEl.innerText = msg;
-            if (!badge) return;
+    <main class="main">
+      <div class="card debug-bar">
+        <div>
+          พนักงานในระบบ: <strong id="count-emp" class="mono">0</strong> |
+          รายการรายวัน: <strong id="count-daily" class="mono">0</strong>
+        </div>
+        <div id="sync-message" style="color:#4b5563;">พร้อมใช้งาน — กด "ซิงค์ข้อมูลใหม่" เพื่อดึงข้อมูล</div>
+      </div>
 
-            if (type === 'loading') {
-                badge.className = "bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-full font-medium hidden sm:inline-block";
-                badge.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> กำลังซิงค์ข้อมูล...`;
-            } else if (type === 'error') {
-                badge.className = "bg-red-500/20 text-red-300 border border-red-500/30 px-2.5 py-1 rounded-full font-medium hidden sm:inline-block";
-                badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> ซิงค์มีปัญหา`;
-            } else {
-                badge.className = "bg-green-500/20 text-green-400 border border-green-500/30 px-2.5 py-1 rounded-full font-medium hidden sm:inline-block";
-                badge.innerHTML = `<i class="fa-solid fa-circle text-[6px] mr-1.5"></i> เชื่อมต่อ Google Sheets สำเร็จ`;
-            }
-        }
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tab-dashboard">
+        <div class="card" style="margin-bottom:14px;">
+          <div class="filter-row" style="margin-bottom:0;">
+            <strong>กรองตามสถานี (DC):</strong>
+            <select id="filter-dashboard-dc">
+              <option value="ALL">ทุกสถานี</option>
+            </select>
+            <button type="button" class="btn-gray" id="btn-reset-dc">แสดงทุกสถานี</button>
+          </div>
+        </div>
 
-        function updateTimestamp() {
-            const now = new Date();
-            lastUpdatedTime = now.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) + ' ' + now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            const el = document.getElementById('global-last-updated');
-            if (el) el.innerText = `อัปเดตล่าสุด: ${lastUpdatedTime}`;
-        }
+        <div class="stats-grid" style="margin-bottom:16px;">
+          <div class="card">
+            <div class="stat-label">พนักงานรวม</div>
+            <div class="stat-val c-blue" id="stat-total-people">0</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">POD ทั้งหมด</div>
+            <div class="stat-val c-dark" id="stat-total-pod">0</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">TOTAL COST</div>
+            <div class="stat-val c-amber" id="stat-total-cost">0</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">TOTAL TAX 1%</div>
+            <div class="stat-val c-red" id="stat-total-tax">0.00</div>
+          </div>
+          <div class="card">
+            <div class="stat-label">NET PAID</div>
+            <div class="stat-val c-green" id="stat-total-net">0.00</div>
+          </div>
+        </div>
 
-        function formatCleanDate(dateStr) {
-            if (!dateStr) return 'ไม่ระบุวันที่';
-            const raw = String(dateStr).trim();
-            if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(raw)) {
-                return raw;
-            }
-            try {
-                const d = new Date(raw);
-                if (!isNaN(d.getTime())) {
-                    const dd = String(d.getDate()).padStart(2, '0');
-                    const mm = String(d.getMonth() + 1).padStart(2, '0');
-                    const yyyy = d.getFullYear();
-                    return `${dd}/${mm}/${yyyy}`;
-                }
-            } catch (e) {}
-            return raw.split('T')[0].replace('GMT', '').trim() || 'ไม่ระบุวันที่';
-        }
-
-        function parseNumber(val, fallback = 0) {
-            if (val === null || val === undefined || val === '') return fallback;
-            const num = Number(String(val).replace(/,/g, '').replace(/[^\d.-]/g, ''));
-            return isNaN(num) ? fallback : num;
-        }
-
-        function calculateFinalCost(rawCost, salaryRate) {
-            return Number(rawCost || 0) * Number(salaryRate || 0);
-        }
-
-        function calculateAvgPodPerWorkDay(totalPieces, totalWorkDays) {
-            if (!totalWorkDays || Number(totalWorkDays) <= 0) return 0;
-            return Number(totalPieces || 0) / Number(totalWorkDays);
-        }
-
-        function extractArray(res) {
-            if (Array.isArray(res)) return res;
-            if (Array.isArray(res?.data)) return res.data;
-            if (Array.isArray(res?.daily)) return res.daily;
-            if (Array.isArray(res?.employees)) return res.employees;
-            if (Array.isArray(res?.result)) return res.result;
-            if (Array.isArray(res?.rows)) return res.rows;
-            return [];
-        }
-
-        async function fetchJson(url, timeoutMs = 12000) {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), timeoutMs);
-            try {
-                const res = await fetch(url, {
-                    method: 'GET',
-                    cache: 'no-store',
-                    redirect: 'follow',
-                    signal: controller.signal
-                });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const text = await res.text();
-                try {
-                    return JSON.parse(text);
-                } catch (parseErr) {
-                    throw new Error('ข้อมูลที่ได้รับไม่ใช่ JSON ที่ถูกต้อง');
-                }
-            } catch (err) {
-                if (err.name === 'AbortError') {
-                    throw new Error('หมดเวลาการเชื่อมต่อ (Timeout)');
-                }
-                throw err;
-            } finally {
-                clearTimeout(timer);
-            }
-        }
-
-        async function fetchAllDataFromSheets(showAlertOnError = false) {
-            if (isSyncing) {
-                setSyncStatus('loading', 'กำลังซิงค์ข้อมูลอยู่ กรุณารอสักครู่...');
-                return;
-            }
-            if (!WEB_APP_URL || WEB_APP_URL.includes("ใส่_Web_App_URL")) {
-                alert('กรุณากรอก Web App URL ก่อนครับ!');
-                return;
-            }
-
-            isSyncing = true;
-            setSyncStatus('loading', 'กำลังดึงข้อมูล Employees และ DailyData จาก Google Sheets...');
-
-            try {
-                const [empResRaw, dailyResRaw] = await Promise.all([
-                    fetchJson(`${WEB_APP_URL}?type=employees&t=${Date.now()}`),
-                    fetchJson(`${WEB_APP_URL}?type=daily&t=${Date.now()}`)
-                ]);
-
-                console.log("Raw Employees:", empResRaw);
-                console.log("Raw DailyData:", dailyResRaw);
-
-                const empArray = extractArray(empResRaw);
-                employees = empArray.map(empRow => ({
-                    code: String(empRow.code || empRow.kid || empRow.KID || empRow.id || empRow['รหัสพนักงาน'] || '').trim(),
-                    name: String(empRow.name || empRow.Name || empRow['ชื่อ-นามสกุล'] || empRow['ชื่อ'] || '').trim(),
-                    position: String(empRow.position || empRow.Position || empRow.type || empRow['ประเภทรถ'] || '4W Driver').trim(),
-                    dc: String(empRow.dc || empRow.station || empRow.DC || empRow['สถานี'] || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี',
-                    region: String(empRow.region || empRow.Region || empRow.hr || empRow.HR || 'ไม่ระบุ Region').trim() || 'ไม่ระบุ Region',
-                    salary: parseNumber(empRow.salary ?? empRow.rate ?? empRow.delFee ?? empRow['เลท'], 13),
-                    bank: String(empRow.bank || empRow['ธนาคาร'] || '-').trim(),
-                    accNo: String(empRow.accNo ?? empRow.accountNo ?? empRow.acc_no ?? empRow['เลขที่บัญชี'] || '-').trim(),
-                    status: String(empRow.status || empRow['สถานะ'] || 'ทำงานอยู่').trim()
-                })).filter(emp => emp.code !== '');
-
-                const dailyArray = extractArray(dailyResRaw);
-                spreadsheetData = dailyArray.map(dailyRow => {
-                    const code = String(dailyRow.code || dailyRow.kid || dailyRow.KID || dailyRow.id || dailyRow['รหัสพนักงาน'] || '').trim();
-                    const matchedEmp = employees.find(emp => emp.code === code) || {};
-                    const pieces = parseNumber(
-                        dailyRow.rawCost ?? dailyRow.conDel ?? dailyRow.con_del ?? dailyRow['Con DEL'] ?? dailyRow.pieces ?? dailyRow.del ?? dailyRow.cost ?? dailyRow['จำนวนชิ้น'] ?? dailyRow['POD'],
-                        0
-                    );
-                    return {
-                        date: formatCleanDate(dailyRow.date || dailyRow.Date || dailyRow['วันที่']),
-                        code: code,
-                        name: String(dailyRow.name || dailyRow.Name || dailyRow['ชื่อ-นามสกุล'] || matchedEmp.name || 'ไม่ระบุชื่อ').trim(),
-                        region: String(dailyRow.region || dailyRow.Region || matchedEmp.region || dailyRow.hr || dailyRow.HR || 'ไม่ระบุ Region').trim() || 'ไม่ระบุ Region',
-                        position: String(dailyRow.position || dailyRow.Position || matchedEmp.position || '4W Driver').trim(),
-                        dc: String(dailyRow.dc || dailyRow.station || dailyRow.DC || matchedEmp.dc || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี',
-                        rawCost: pieces
-                    };
-                }).filter(item => item.code !== '');
-
-                document.getElementById('count-emp').innerText = employees.length.toLocaleString();
-                document.getElementById('count-daily').innerText = spreadsheetData.length.toLocaleString();
-
-                populateDCFilter();
-                renderEmployeeDirectory();
-                renderDailyRawTable();
-                renderMatrixTable();
-                renderBillingTable();
-                renderDashboardSummaries();
-                updateTimestamp();
-
-                if (spreadsheetData.length === 0) {
-                    setSyncStatus('error', `พนักงาน ${employees.length} คน | ไม่พบข้อมูลใน DailyData`);
-                    if (showAlertOnError) {
-                        alert(`ดึงรายชื่อพนักงานได้ ${employees.length} คน แต่ไม่พบข้อมูลรายวัน (DailyData)`);
-                    }
-                } else {
-                    setSyncStatus('ok', `ซิงค์สำเร็จ: พนักงาน ${employees.length} | รายวัน ${spreadsheetData.length}`);
-                }
-            } catch (error) {
-                console.error('Error fetching data:', error);
-                setSyncStatus('error', `เชื่อมต่อไม่สำเร็จ: ${error.message}`);
-                if (showAlertOnError) {
-                    alert('ไม่สามารถดึงข้อมูลจาก Google Sheets ได้: ' + error.message);
-                }
-            } finally {
-                isSyncing = false;
-            }
-        }
-
-        function populateDCFilter() {
-            const select = document.getElementById('filter-dashboard-dc');
-            if (!select) return;
-            const currentVal = select.value || 'ALL';
-            const dcSet = new Set();
-
-            spreadsheetData.forEach(row => {
-                const empInfo = employees.find(emp => emp.code === row.code) || {};
-                const dcName = String(row.dc || empInfo.dc || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี';
-                dcSet.add(dcName);
-            });
-
-            const sortedDCs = [...dcSet].sort();
-            select.innerHTML = `<option value="ALL">ทุกสถานี</option>` + sortedDCs.map(dc => `<option value="${dc}">${dc}</option>`).join('');
-            if ([...select.options].some(opt => opt.value === currentVal)) {
-                select.value = currentVal;
-            }
-        }
-
-        function getFilteredDailyForDashboard() {
-            const selectedDC = document.getElementById('filter-dashboard-dc')?.value || 'ALL';
-            if (selectedDC === 'ALL') return spreadsheetData;
-            return spreadsheetData.filter(row => {
-                const empInfo = employees.find(emp => emp.code === row.code) || {};
-                const dcName = String(row.dc || empInfo.dc || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี';
-                return dcName === selectedDC;
-            });
-        }
-
-        function getRegionSummaryData(dataRows = getFilteredDailyForDashboard()) {
-            const regionMap = {};
-
-            dataRows.forEach(row => {
-                const empInfo = employees.find(emp => emp.code === row.code) || {};
-                const regionName = String(row.region || empInfo.region || 'ไม่ระบุ Region').trim() || 'ไม่ระบุ Region';
-                const rate = Number(empInfo.salary ?? 13);
-                const cost = calculateFinalCost(row.rawCost, rate);
-
-                if (!regionMap[regionName]) {
-                    regionMap[regionName] = {
-                        region: regionName,
-                        empCodes: new Set(),
-                        days: 0,
-                        pieces: 0,
-                        totalCost: 0
-                    };
-                }
-
-                if (row.code) regionMap[regionName].empCodes.add(row.code);
-                regionMap[regionName].days += 1;
-                regionMap[regionName].pieces += Number(row.rawCost || 0);
-                regionMap[regionName].totalCost += cost;
-            });
-
-            return Object.values(regionMap)
-                .map(item => {
-                    const avgPod = calculateAvgPodPerWorkDay(item.pieces, item.days);
-                    const tax1Percent = item.totalCost * 0.01;
-                    const netPaid = item.totalCost - tax1Percent;
-                    return {
-                        region: item.region,
-                        peopleCount: item.empCodes.size,
-                        days: item.days,
-                        pieces: item.pieces,
-                        avgPod: avgPod,
-                        totalCost: item.totalCost,
-                        tax1Percent: tax1Percent,
-                        netPaid: netPaid
-                    };
-                })
-                .sort((a, b) => b.totalCost - a.totalCost);
-        }
-
-        function getDCSummaryData(dataRows = getFilteredDailyForDashboard()) {
-            const dcMap = {};
-
-            dataRows.forEach(row => {
-                const empInfo = employees.find(emp => emp.code === row.code) || {};
-                const dcName = String(row.dc || empInfo.dc || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี';
-                const rate = Number(empInfo.salary ?? 13);
-                const cost = calculateFinalCost(row.rawCost, rate);
-
-                if (!dcMap[dcName]) {
-                    dcMap[dcName] = {
-                        dc: dcName,
-                        empCodes: new Set(),
-                        days: 0,
-                        pieces: 0,
-                        totalCost: 0
-                    };
-                }
-
-                if (row.code) dcMap[dcName].empCodes.add(row.code);
-                dcMap[dcName].days += 1;
-                dcMap[dcName].pieces += Number(row.rawCost || 0);
-                dcMap[dcName].totalCost += cost;
-            });
-
-            return Object.values(dcMap)
-                .map(item => {
-                    const avgPod = calculateAvgPodPerWorkDay(item.pieces, item.days);
-                    const tax1Percent = item.totalCost * 0.01;
-                    const netPaid = item.totalCost - tax1Percent;
-                    return {
-                        dc: item.dc,
-                        peopleCount: item.empCodes.size,
-                        days: item.days,
-                        pieces: item.pieces,
-                        avgPod: avgPod,
-                        totalCost: item.totalCost,
-                        tax1Percent: tax1Percent,
-                        netPaid: netPaid
-                    };
-                })
-                .sort((a, b) => b.totalCost - a.totalCost);
-        }
-
-        function renderDashboardSummaries() {
-            const dataRows = getFilteredDailyForDashboard();
-            const regionList = getRegionSummaryData(dataRows);
-            const dcList = getDCSummaryData(dataRows);
-
-            const uniqueActivePeople = new Set(dataRows.map(row => row.code).filter(Boolean)).size;
-            const totalDaysAll = dataRows.length;
-            const totalPiecesAll = dataRows.reduce((sum, row) => sum + Number(row.rawCost || 0), 0);
-            const totalAvgPodAll = calculateAvgPodPerWorkDay(totalPiecesAll, totalDaysAll);
-            const totalCostAll = regionList.reduce((sum, item) => sum + item.totalCost, 0);
-            const totalTaxAll = totalCostAll * 0.01;
-            const totalNetAll = totalCostAll - totalTaxAll;
-
-            document.getElementById('stat-total-people').innerText = uniqueActivePeople.toLocaleString();
-            document.getElementById('stat-total-pod').innerText = totalPiecesAll.toLocaleString();
-            document.getElementById('stat-total-cost').innerText = totalCostAll.toLocaleString();
-            document.getElementById('stat-total-tax').innerText = totalTaxAll.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            document.getElementById('stat-total-net').innerText = totalNetAll.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-            const regionTbody = document.getElementById('region-summary-tbody');
-            const regionTfoot = document.getElementById('region-summary-tfoot');
-            if (regionTbody && regionTfoot) {
-                if (regionList.length === 0) {
-                    regionTbody.innerHTML = `<tr><td colspan="9" class="p-6 text-slate-400">ยังไม่มีข้อมูลสรุปตาม Region</td></tr>`;
-                    regionTfoot.innerHTML = '';
-                } else {
-                    regionTbody.innerHTML = regionList.map((item, idx) => `
-                        <tr class="hover:bg-gray-50 transition text-center font-mono bg-white">
-                            <td class="p-2.5 border-r border-gray-200">${idx + 1}</td>
-                            <td class="p-2.5 border-r border-gray-200 font-sans font-bold text-slate-900">${item.region}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-blue-600 font-bold">${item.peopleCount.toLocaleString()}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-slate-700">${item.days.toLocaleString()}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-amber-700 font-bold">${item.pieces.toLocaleString()}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-yellow-700 font-bold">${item.avgPod.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-blue-700 font-bold">${item.totalCost.toLocaleString()}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-red-600">${item.tax1Percent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td class="p-2.5 text-green-600 font-bold bg-green-50/50">${item.netPaid.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                        </tr>
-                    `).join('');
-
-                    regionTfoot.innerHTML = `
-                        <tr class="font-mono bg-gray-100">
-                            <td colspan="2" class="p-2.5 text-right uppercase font-bold border-r border-gray-300">GRAND TOTAL</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 text-blue-700 font-bold">${uniqueActivePeople.toLocaleString()}</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 font-bold">${totalDaysAll.toLocaleString()}</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 text-amber-700 font-bold">${totalPiecesAll.toLocaleString()}</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 text-yellow-800 font-bold">${totalAvgPodAll.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 text-blue-700 font-bold">${totalCostAll.toLocaleString()}</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 text-red-600 font-bold">${totalTaxAll.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td class="p-2.5 text-center text-green-600 font-bold">${totalNetAll.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                        </tr>
-                    `;
-                }
-            }
-
-            const dcTbody = document.getElementById('dc-summary-tbody');
-            const dcTfoot = document.getElementById('dc-summary-tfoot');
-            if (dcTbody && dcTfoot) {
-                if (dcList.length === 0) {
-                    dcTbody.innerHTML = `<tr><td colspan="9" class="p-6 text-slate-400">ยังไม่มีข้อมูลสรุปตามสถานี</td></tr>`;
-                    dcTfoot.innerHTML = '';
-                } else {
-                    dcTbody.innerHTML = dcList.map((item, idx) => `
-                        <tr class="hover:bg-gray-50 transition text-center font-mono bg-white">
-                            <td class="p-2.5 border-r border-gray-200">${idx + 1}</td>
-                            <td class="p-2.5 border-r border-gray-200 font-sans font-bold text-cyan-700">${item.dc}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-blue-600 font-bold">${item.peopleCount.toLocaleString()}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-slate-700">${item.days.toLocaleString()}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-amber-700 font-bold">${item.pieces.toLocaleString()}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-yellow-700 font-bold">${item.avgPod.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-blue-700 font-bold">${item.totalCost.toLocaleString()}</td>
-                            <td class="p-2.5 border-r border-gray-200 text-red-600">${item.tax1Percent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td class="p-2.5 text-green-600 font-bold bg-green-50/50">${item.netPaid.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                        </tr>
-                    `).join('');
-
-                    dcTfoot.innerHTML = `
-                        <tr class="font-mono bg-gray-100">
-                            <td colspan="2" class="p-2.5 text-right uppercase font-bold border-r border-gray-300">GRAND TOTAL</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 text-blue-700 font-bold">${uniqueActivePeople.toLocaleString()}</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 font-bold">${totalDaysAll.toLocaleString()}</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 text-amber-700 font-bold">${totalPiecesAll.toLocaleString()}</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 text-yellow-800 font-bold">${totalAvgPodAll.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 text-blue-700 font-bold">${totalCostAll.toLocaleString()}</td>
-                            <td class="p-2.5 text-center border-r border-gray-300 text-red-600 font-bold">${totalTaxAll.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td class="p-2.5 text-center text-green-600 font-bold">${totalNetAll.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                        </tr>
-                    `;
-                }
-            }
-        }
-
-        function exportRegionSummaryExcel() {
-            const regionList = getRegionSummaryData();
-            const rows = regionList.map((item, idx) => ({
-                "ลำดับ": idx + 1,
-                "Region": item.region,
-                "จำนวนคน": item.peopleCount,
-                "วันทำงานรวม": item.days,
-                "POD รวม": item.pieces,
-                "POD เฉลี่ย": Number(item.avgPod.toFixed(2)),
-                "ค่าใช้จ่ายรวม": item.totalCost,
-                "หัก ณ ที่จ่าย 1%": Number(item.tax1Percent.toFixed(2)),
-                "ยอดจ่ายสุทธิ": Number(item.netPaid.toFixed(2))
-            }));
-            const ws = XLSX.utils.json_to_sheet(rows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Summary by Region");
-            XLSX.writeFile(wb, "Hetai_Summary_By_Region.xlsx");
-        }
-
-        function exportDCSummaryExcel() {
-            const dcList = getDCSummaryData();
-            const rows = dcList.map((item, idx) => ({
-                "ลำดับ": idx + 1,
-                "สถานี": item.dc,
-                "จำนวนคน": item.peopleCount,
-                "วันทำงานรวม": item.days,
-                "POD รวม": item.pieces,
-                "POD เฉลี่ย": Number(item.avgPod.toFixed(2)),
-                "ค่าใช้จ่ายรวม": item.totalCost,
-                "หัก ณ ที่จ่าย 1%": Number(item.tax1Percent.toFixed(2)),
-                "ยอดจ่ายสุทธิ": Number(item.netPaid.toFixed(2))
-            }));
-            const ws = XLSX.utils.json_to_sheet(rows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Summary by Station");
-            XLSX.writeFile(wb, "Hetai_Summary_By_Station.xlsx");
-        }
-
-        function toggleMenu(menuId) {
-            const submenu = document.getElementById(`${menuId}-submenu`);
-            const chevron = document.getElementById(`${menuId}-chevron`);
-            if (submenu) submenu.classList.toggle('hidden');
-            if (chevron) chevron.classList.toggle('rotate-180');
-        }
-
-        function switchTab(tabId) {
-            ['dashboard', 'daily-input', 'employees', 'billing', 'spreadsheet'].forEach(t => {
-                const el = document.getElementById(`tab-${t}`);
-                if (el) el.classList.add('hidden');
-                const btn = document.getElementById(`nav-${t}`);
-                if (btn) {
-                    btn.classList.remove('bg-slate-800', 'text-white');
-                    btn.classList.add('text-slate-300');
-                }
-            });
-
-            const targetTab = document.getElementById(`tab-${tabId}`);
-            if (targetTab) targetTab.classList.remove('hidden');
-
-            const activeBtn = document.getElementById(`nav-${tabId}`);
-            if (activeBtn) {
-                activeBtn.classList.remove('text-slate-300');
-                activeBtn.classList.add('bg-slate-800', 'text-white');
-            }
-
-            if (tabId === 'dashboard') renderDashboardSummaries();
-            if (tabId === 'daily-input') renderDailyRawTable();
-            if (tabId === 'spreadsheet') renderMatrixTable();
-            if (tabId === 'employees') renderEmployeeDirectory();
-            if (tabId === 'billing') renderBillingTable();
-        }
-
-        function renderDailyRawTable() {
-            const tbody = document.getElementById('daily-raw-tbody');
-            const tfoot = document.getElementById('daily-raw-tfoot');
-            if (!tbody || !tfoot) return;
-
-            const dateFilter = (document.getElementById('filter-raw-date')?.value || '').trim().toLowerCase();
-            const codeFilter = (document.getElementById('filter-raw-code')?.value || '').trim().toLowerCase();
-
-            const filtered = spreadsheetData.filter(row => {
-                const matchDate = dateFilter === '' || row.date.toLowerCase().includes(dateFilter);
-                const matchCode = codeFilter === '' ||
-                    row.code.toLowerCase().includes(codeFilter) ||
-                    row.name.toLowerCase().includes(codeFilter) ||
-                    row.region.toLowerCase().includes(codeFilter) ||
-                    row.dc.toLowerCase().includes(codeFilter);
-                return matchDate && matchCode;
-            });
-
-            if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-slate-400">ไม่พบข้อมูลรายการรายวัน</td></tr>`;
-                tfoot.innerHTML = '';
-                return;
-            }
-
-            let sumPieces = 0, sumMoney = 0;
-
-            tbody.innerHTML = filtered.map((row, idx) => {
-                const empInfo = employees.find(emp => emp.code === row.code) || { salary: 13 };
-                const rate = Number(empInfo.salary || 13);
-                const money = calculateFinalCost(row.rawCost, rate);
-
-                sumPieces += row.rawCost;
-                sumMoney += money;
-
-                return `
-                    <tr class="hover:bg-gray-50 transition text-center font-mono bg-white">
-                        <td class="p-2 border-r border-gray-200">${idx + 1}</td>
-                        <td class="p-2 border-r border-gray-200 text-slate-600 font-bold">${row.date}</td>
-                        <td class="p-2 border-r border-gray-200 text-blue-600 font-bold">${row.code}</td>
-                        <td class="p-2 border-r border-gray-200 font-sans text-slate-900 font-medium">${row.name}</td>
-                        <td class="p-2 border-r border-gray-200 font-sans text-amber-700 font-semibold">${row.region}</td>
-                        <td class="p-2 border-r border-gray-200 text-xs">${row.position}</td>
-                        <td class="p-2 border-r border-gray-200 text-cyan-700 font-bold">${row.dc}</td>
-                        <td class="p-2 border-r border-gray-200 text-amber-700 font-bold">${row.rawCost.toLocaleString()}</td>
-                        <td class="p-2 border-r border-gray-200 text-yellow-600 font-bold">${rate}</td>
-                        <td class="p-2 text-green-600 font-bold bg-green-50/50">${money.toLocaleString()}</td>
-                    </tr>
-                `;
-            }).join('');
-
-            tfoot.innerHTML = `
-                <tr class="font-mono bg-gray-100">
-                    <td colspan="7" class="p-2.5 text-right uppercase font-bold border-r border-gray-300">TOTAL (${filtered.length.toLocaleString()})</td>
-                    <td class="p-2.5 text-center border-r border-gray-300 text-amber-700 font-bold">${sumPieces.toLocaleString()}</td>
-                    <td class="p-2.5 text-center border-r border-gray-300">-</td>
-                    <td class="p-2.5 text-center text-green-600 font-bold">${sumMoney.toLocaleString()}</td>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="sec-head">
+            <div>
+              <h3 class="sec-title">สรุปจำนวนคน ชิ้นงาน POD และค่าใช้จ่าย อิงตาม Region</h3>
+              <p class="sec-sub">แยกสรุปตามกลุ่ม Region (จำนวนคน, วันทำงานรวม, POD รวม, POD เฉลี่ย, ค่าใช้จ่ายรวม, หัก ณ ที่จ่าย 1% และยอดจ่ายสุทธิ)</p>
+            </div>
+            <button type="button" class="btn-green" id="btn-exp-region">Export สรุปตาม Region</button>
+          </div>
+          <div class="table-wrap">
+            <table id="region-summary-table">
+              <thead>
+                <tr>
+                  <th>ลำดับ</th>
+                  <th>Region</th>
+                  <th>จำนวนคน</th>
+                  <th>วันทำงานรวม</th>
+                  <th>POD รวม</th>
+                  <th>POD เฉลี่ย</th>
+                  <th>ค่าใช้จ่ายรวม</th>
+                  <th>หัก ณ ที่จ่าย 1%</th>
+                  <th>ยอดจ่ายสุทธิ</th>
                 </tr>
-            `;
-        }
+              </thead>
+              <tbody id="region-summary-tbody"></tbody>
+              <tfoot id="region-summary-tfoot"></tfoot>
+            </table>
+          </div>
+        </div>
 
-        function renderEmployeeDirectory() {
-            const tbody = document.getElementById('employee-directory-tbody');
-            if (!tbody) return;
-
-            if (employees.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="9" class="p-6 text-slate-400">ยังไม่มีข้อมูลพนักงาน</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = employees.map(emp => `
-                <tr class="hover:bg-gray-50 transition text-center">
-                    <td class="p-3 border-r border-gray-200 font-mono text-blue-600 font-bold">${emp.code}</td>
-                    <td class="p-3 border-r border-gray-200 font-semibold text-slate-900 text-center">${emp.name}</td>
-                    <td class="p-3 border-r border-gray-200 font-semibold text-amber-700">${emp.region || 'ไม่ระบุ Region'}</td>
-                    <td class="p-3 border-r border-gray-200 font-mono">${emp.position}</td>
-                    <td class="p-3 border-r border-gray-200 font-mono text-cyan-700 font-bold">${emp.dc || 'ไม่ระบุสถานี'}</td>
-                    <td class="p-3 border-r border-gray-200 font-medium text-slate-800">${emp.bank || '-'}</td>
-                    <td class="p-3 border-r border-gray-200 font-mono text-blue-600">${emp.accNo || '-'}</td>
-                    <td class="p-3 border-r border-gray-200 font-mono font-bold text-amber-600">${Number(emp.salary || 13).toLocaleString()}</td>
-                    <td class="p-3">${emp.status}</td>
+        <div class="card">
+          <div class="sec-head">
+            <div>
+              <h3 class="sec-title">สรุปจำนวนคน ชิ้นงาน POD และค่าใช้จ่าย อิงตามสถานี (DC)</h3>
+              <p class="sec-sub">แยกสรุปตามสถานี (จำนวนคน, วันทำงานรวม, POD รวม, POD เฉลี่ย, ค่าใช้จ่ายรวม, หัก ณ ที่จ่าย 1% และยอดจ่ายสุทธิ)</p>
+            </div>
+            <button type="button" class="btn-green" id="btn-exp-dc">Export สรุปตามสถานี</button>
+          </div>
+          <div class="table-wrap">
+            <table id="dc-summary-table">
+              <thead>
+                <tr>
+                  <th>ลำดับ</th>
+                  <th>สถานี</th>
+                  <th>จำนวนคน</th>
+                  <th>วันทำงานรวม</th>
+                  <th>POD รวม</th>
+                  <th>POD เฉลี่ย</th>
+                  <th>ค่าใช้จ่ายรวม</th>
+                  <th>หัก ณ ที่จ่าย 1%</th>
+                  <th>ยอดจ่ายสุทธิ</th>
                 </tr>
-            `).join('');
-        }
+              </thead>
+              <tbody id="dc-summary-tbody"></tbody>
+              <tfoot id="dc-summary-tfoot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
 
-        function renderMatrixTable() {
-            const thead = document.getElementById('matrix-thead');
-            const tbody = document.getElementById('matrix-tbody');
-            const tfoot = document.getElementById('matrix-tfoot');
-            if (!thead || !tbody || !tfoot) return;
-
-            const datesSet = [...new Set(spreadsheetData.map(row => row.date))].filter(d => d && d !== 'ไม่ระบุวันที่').sort();
-
-            const empMap = {};
-            spreadsheetData.forEach(row => {
-                if (!empMap[row.code]) {
-                    const empInfo = employees.find(emp => emp.code === row.code) || {
-                        name: row.name,
-                        position: row.position,
-                        dc: row.dc,
-                        salary: 13
-                    };
-                    empMap[row.code] = {
-                        code: row.code,
-                        name: row.name || empInfo.name,
-                        position: row.position || empInfo.position,
-                        dc: row.dc || empInfo.dc,
-                        salaryRate: Number(empInfo.salary || 13),
-                        daily: {}
-                    };
-                }
-                const singleCost = calculateFinalCost(row.rawCost, empMap[row.code].salaryRate);
-                if (!empMap[row.code].daily[row.date]) {
-                    empMap[row.code].daily[row.date] = { pieces: 0, cost: 0 };
-                }
-                empMap[row.code].daily[row.date].pieces += row.rawCost;
-                empMap[row.code].daily[row.date].cost += singleCost;
-            });
-
-            let employeesList = Object.values(empMap);
-            const codeFilter = (document.getElementById('filter-matrix-code')?.value || '').trim().toLowerCase();
-            if (codeFilter !== '') {
-                employeesList = employeesList.filter(emp =>
-                    emp.code.toLowerCase().includes(codeFilter) ||
-                    emp.name.toLowerCase().includes(codeFilter) ||
-                    emp.dc.toLowerCase().includes(codeFilter)
-                );
-            }
-
-            let headerHTML = `
-                <tr class="bg-[#111827] text-white uppercase font-mono text-[10px]">
-                    <th rowspan="2" class="p-2 border-r border-gray-700 w-12">ลำดับ</th>
-                    <th rowspan="2" class="p-2 border-r border-gray-700 w-24">รหัสพนักงาน</th>
-                    <th rowspan="2" class="p-2 border-r border-gray-700 w-44 text-center">ชื่อ-นามสกุล</th>
-                    <th rowspan="2" class="p-2 border-r border-gray-700 w-24">ประเภทรถ</th>
-                    <th rowspan="2" class="p-2 border-r border-gray-700 w-16">สถานี</th>
-            `;
-            datesSet.forEach(date => {
-                headerHTML += `<th colspan="2" class="p-1.5 border-r border-gray-700 text-amber-300">${date}</th>`;
-            });
-            headerHTML += `
-                    <th rowspan="2" class="p-2 border-r border-gray-700 w-16 bg-slate-800">วันทำงาน</th>
-                    <th rowspan="2" class="p-2 border-r border-gray-700 w-24 bg-slate-800">Total POD</th>
-                    <th rowspan="2" class="p-2 text-green-300 w-28 bg-slate-800">Total Cost</th>
+      <!-- TAB 2: DAILY INPUT -->
+      <section id="tab-daily-input" class="hidden">
+        <div class="card">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">ซิงค์ข้อมูลจาก Google Sheets (รายวัน / Con DEL)</h2>
+              <p class="sec-sub">แสดงรายการวิ่งงานรายวันทั้งหมดที่ดึงมาจากชีต DailyData (คำนวณตรงตามจำนวนชิ้น × เลท)</p>
+            </div>
+            <button type="button" class="btn-primary" style="width:auto;" id="btn-sync-daily">ซิงค์ข้อมูลทั้งหมด (พนักงาน + รายวัน)</button>
+          </div>
+          <div class="filter-row">
+            <strong>กรองข้อมูลรายวัน:</strong>
+            <label>วันที่: <input type="text" id="filter-raw-date" placeholder="เช่น 23/11/26" /></label>
+            <label>รหัส / ชื่อ / Region / สถานี: <input type="text" id="filter-raw-code" placeholder="เช่น 70000150 หรือ BKKE1" /></label>
+            <button type="button" class="btn-gray" id="btn-clear-raw">ล้างตัวกรอง</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ลำดับ</th>
+                  <th>วันที่</th>
+                  <th>รหัสพนักงาน</th>
+                  <th>ชื่อ-นามสกุล</th>
+                  <th>Region</th>
+                  <th>ประเภทรถ</th>
+                  <th>สถานี</th>
+                  <th>จำนวนชิ้น</th>
+                  <th>เลท</th>
+                  <th>ยอดเงิน</th>
                 </tr>
-                <tr class="bg-slate-900 text-slate-300 font-mono text-[9px]">
-            `;
-            datesSet.forEach(() => {
-                headerHTML += `<th class="p-1 border-r border-gray-700 text-amber-200">ชิ้น</th><th class="p-1 border-r border-gray-700 text-blue-200">Cost</th>`;
-            });
-            headerHTML += `</tr>`;
-            thead.innerHTML = headerHTML;
+              </thead>
+              <tbody id="daily-raw-tbody"></tbody>
+              <tfoot id="daily-raw-tfoot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
 
-            if (employeesList.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="${8 + datesSet.length * 2}" class="p-6 text-slate-400">ไม่พบข้อมูลยอดวิ่งรายวัน</td></tr>`;
-                tfoot.innerHTML = '';
-                return;
-            }
-
-            let bodyHTML = '';
-            let grandTotalDays = 0, grandTotalPieces = 0, grandTotalCost = 0;
-            const dateTotals = {};
-            datesSet.forEach(d => { dateTotals[d] = { pieces: 0, cost: 0 }; });
-
-            employeesList.forEach((emp, idx) => {
-                let empDays = 0, empPieces = 0, empCost = 0;
-                let rowHTML = `
-                    <tr class="hover:bg-gray-50 transition text-center font-mono bg-white">
-                        <td class="p-2 border-r border-gray-200">${idx + 1}</td>
-                        <td class="p-2 border-r border-gray-200 text-blue-600 font-bold">${emp.code}</td>
-                        <td class="p-2 border-r border-gray-200 font-sans text-slate-900 font-medium text-center">${emp.name}</td>
-                        <td class="p-2 border-r border-gray-200 text-xs">${emp.position}</td>
-                        <td class="p-2 border-r border-gray-200 text-cyan-700 font-bold">${emp.dc}</td>
-                `;
-
-                datesSet.forEach(date => {
-                    const dayData = emp.daily[date];
-                    if (dayData && dayData.pieces > 0) {
-                        empDays += 1;
-                        empPieces += dayData.pieces;
-                        empCost += dayData.cost;
-                        dateTotals[date].pieces += dayData.pieces;
-                        dateTotals[date].cost += dayData.cost;
-                        rowHTML += `
-                            <td class="p-1.5 border-r border-gray-200 text-amber-700 font-bold">${dayData.pieces.toLocaleString()}</td>
-                            <td class="p-1.5 border-r border-gray-200 text-blue-700">${dayData.cost.toLocaleString()}</td>
-                        `;
-                    } else {
-                        rowHTML += `
-                            <td class="p-1.5 border-r border-gray-200 text-gray-300">-</td>
-                            <td class="p-1.5 border-r border-gray-200 text-gray-300">-</td>
-                        `;
-                    }
-                });
-
-                grandTotalDays += empDays;
-                grandTotalPieces += empPieces;
-                grandTotalCost += empCost;
-
-                rowHTML += `
-                        <td class="p-2 border-r border-gray-200 font-bold bg-gray-50">${empDays}</td>
-                        <td class="p-2 border-r border-gray-200 text-amber-700 font-bold bg-gray-50">${empPieces.toLocaleString()}</td>
-                        <td class="p-2 text-green-600 font-bold bg-green-50/50">${empCost.toLocaleString()}</td>
-                    </tr>
-                `;
-                bodyHTML += rowHTML;
-            });
-
-            tbody.innerHTML = bodyHTML;
-
-            let footHTML = `
-                <tr class="font-mono bg-gray-200 text-slate-900">
-                    <td colspan="5" class="p-2.5 text-right uppercase font-bold border-r border-gray-300">Grand Total</td>
-            `;
-            datesSet.forEach(date => {
-                footHTML += `
-                    <td class="p-1.5 border-r border-gray-300 text-amber-800 font-bold">${dateTotals[date].pieces.toLocaleString()}</td>
-                    <td class="p-1.5 border-r border-gray-300 text-blue-800 font-bold">${dateTotals[date].cost.toLocaleString()}</td>
-                `;
-            });
-            footHTML += `
-                    <td class="p-2.5 border-r border-gray-300 font-bold">${grandTotalDays}</td>
-                    <td class="p-2.5 border-r border-gray-300 text-amber-800 font-bold">${grandTotalPieces.toLocaleString()}</td>
-                    <td class="p-2.5 text-green-700 font-bold">${grandTotalCost.toLocaleString()}</td>
+      <!-- TAB 3: EMPLOYEES -->
+      <section id="tab-employees" class="hidden">
+        <div class="card">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">การจัดการพนักงานและบัญชีธนาคาร</h2>
+              <p class="sec-sub">รายชื่อพนักงาน Region ธนาคาร เลขที่บัญชี เลท และสถานะการทำงาน</p>
+            </div>
+            <button type="button" class="btn-primary" style="width:auto;" id="btn-sync-emp">ซิงค์พนักงานจาก Sheet</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>รหัสพนักงาน (KID)</th>
+                  <th>ชื่อ-นามสกุล (Name)</th>
+                  <th>Region</th>
+                  <th>ประเภทรถ (Position)</th>
+                  <th>สถานี (DC)</th>
+                  <th>ธนาคาร</th>
+                  <th>เลขที่บัญชี</th>
+                  <th>เลท (Del Fee)</th>
+                  <th>สถานะ</th>
                 </tr>
-            `;
-            tfoot.innerHTML = footHTML;
-        }
+              </thead>
+              <tbody id="employee-directory-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
 
-        function exportMatrixExcel() {
-            const ws = XLSX.utils.table_to_sheet(document.getElementById('matrix-table'));
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Matrix Daily Report");
-            XLSX.writeFile(wb, "Hetai_Matrix_Daily_Report.xlsx");
-        }
+      <!-- TAB 4: SPREADSHEET MATRIX -->
+      <section id="tab-spreadsheet" class="hidden">
+        <div class="card">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">รายงานผลงานวิ่งงานรายวัน (Matrix View by Date)</h2>
+              <p class="sec-sub">แสดงผลงานแยกตามวันที่ (ชิ้นงาน / ยอดเงิน) คำนวณตรงตามจำนวนชิ้น × เลท พร้อมสรุปยอดรวมแต่ละคน</p>
+            </div>
+            <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-primary" style="width:auto;" id="btn-sync-matrix">ซิงค์รายวัน</button>
+              <button type="button" class="btn-green" id="btn-exp-matrix">ส่งออก Excel เมทริกซ์</button>
+              <button type="button" class="btn-cyan" id="btn-print-matrix">พิมพ์ / PDF (แนวนอน)</button>
+            </div>
+          </div>
+          <div class="filter-row no-print">
+            <strong>ค้นหารหัส / ชื่อ / สถานี:</strong>
+            <input type="text" id="filter-matrix-code" placeholder="เช่น 70000150 หรือ TPR" />
+            <button type="button" class="btn-gray" id="btn-clear-matrix">ล้างตัวกรอง</button>
+          </div>
+          <div class="table-wrap">
+            <table id="matrix-table">
+              <thead id="matrix-thead"></thead>
+              <tbody id="matrix-tbody"></tbody>
+              <tfoot id="matrix-tfoot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
 
-        function resetFilters() {
-            document.getElementById('filter-code').value = '';
-            renderBillingTable();
-        }
-
-        function getAggregatedBillingData() {
-            const codeFilter = (document.getElementById('filter-code')?.value || '').trim().toLowerCase();
-            const map = {};
-
-            spreadsheetData.forEach(row => {
-                const code = row.code;
-                if (!code) return;
-
-                if (!map[code]) {
-                    const empInfo = employees.find(emp => emp.code === code) || {
-                        dc: row.dc || 'ไม่ระบุสถานี',
-                        region: row.region || 'ไม่ระบุ Region',
-                        salary: 13,
-                        position: row.position || '4W Driver',
-                        name: row.name || 'ไม่ระบุ',
-                        bank: '-',
-                        accNo: '-'
-                    };
-                    map[code] = {
-                        code: code,
-                        name: row.name || empInfo.name,
-                        region: row.region || empInfo.region || 'ไม่ระบุ Region',
-                        position: row.position || empInfo.position,
-                        dc: row.dc || empInfo.dc || 'ไม่ระบุสถานี',
-                        bank: empInfo.bank || '-',
-                        accNo: empInfo.accNo || '-',
-                        salaryRate: Number(empInfo.salary || 13),
-                        days: 0,
-                        totalPieces: 0,
-                        totalFinalCost: 0
-                    };
-                }
-
-                map[code].days += 1;
-                map[code].totalPieces += row.rawCost;
-                const singleCost = calculateFinalCost(row.rawCost, map[code].salaryRate);
-                map[code].totalFinalCost += singleCost;
-            });
-
-            let aggregatedList = Object.values(map);
-
-            if (codeFilter !== '') {
-                aggregatedList = aggregatedList.filter(item =>
-                    item.code.toLowerCase().includes(codeFilter) ||
-                    item.name.toLowerCase().includes(codeFilter) ||
-                    item.region.toLowerCase().includes(codeFilter) ||
-                    item.dc.toLowerCase().includes(codeFilter)
-                );
-            }
-
-            return aggregatedList;
-        }
-
-        function renderBillingTable() {
-            const tbody = document.getElementById('billing-tbody');
-            const tfoot = document.getElementById('billing-tfoot');
-            if (!tbody || !tfoot) return;
-
-            const aggregatedList = getAggregatedBillingData();
-
-            if (aggregatedList.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="14" class="p-6 text-slate-400">ไม่มีข้อมูลสำหรับสรุปใบวางบิล</td></tr>`;
-                tfoot.innerHTML = '';
-                return;
-            }
-
-            let sumDays = 0, sumPieces = 0, sumFinal = 0, sumTax = 0, sumNet = 0;
-
-            tbody.innerHTML = aggregatedList.map((item, idx) => {
-                const tax1Percent = item.totalFinalCost * 0.01;
-                const netPaid = item.totalFinalCost - tax1Percent;
-
-                sumDays += item.days;
-                sumPieces += item.totalPieces;
-                sumFinal += item.totalFinalCost;
-                sumTax += tax1Percent;
-                sumNet += netPaid;
-
-                return `
-                    <tr class="hover:bg-gray-50 transition text-center font-mono bg-white">
-                        <td class="p-2.5 border-r border-gray-200">${idx + 1}</td>
-                        <td class="p-2.5 border-r border-gray-200 text-blue-600 font-bold">${item.code}</td>
-                        <td class="p-2.5 border-r border-gray-200 font-sans text-amber-700 font-semibold">${item.region}</td>
-                        <td class="p-2.5 border-r border-gray-200 text-cyan-700 font-bold">${item.dc}</td>
-                        <td class="p-2.5 border-r border-gray-200 text-xs">${item.position}</td>
-                        <td class="p-2.5 border-r border-gray-200 font-sans text-slate-900 font-medium text-center">${item.name}</td>
-                        <td class="p-2.5 border-r border-gray-200 text-slate-700">${item.bank}</td>
-                        <td class="p-2.5 border-r border-gray-200 text-blue-600">${item.accNo}</td>
-                        <td class="p-2.5 border-r border-gray-200 text-slate-700 font-bold">${item.days}</td>
-                        <td class="p-2.5 border-r border-gray-200 text-amber-700 font-bold">${item.totalPieces.toLocaleString()}</td>
-                        <td class="p-2.5 border-r border-gray-200 text-yellow-600 font-bold">${item.salaryRate}</td>
-                        <td class="p-2.5 border-r border-gray-200 text-blue-700 font-bold">${item.totalFinalCost.toLocaleString()}</td>
-                        <td class="p-2.5 border-r border-gray-200 text-red-600">${tax1Percent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                        <td class="p-2.5 text-green-600 font-bold bg-green-50/50">${netPaid.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                    </tr>
-                `;
-            }).join('');
-
-            tfoot.innerHTML = `
-                <tr class="font-mono bg-gray-100">
-                    <td colspan="8" class="p-3 text-right uppercase font-bold border-r border-gray-300">GRAND TOTAL (ยอดรวมทั้งหมด)</td>
-                    <td class="p-3 text-center border-r border-gray-300 font-bold">${sumDays}</td>
-                    <td class="p-3 text-center border-r border-gray-300 text-amber-700 font-bold">${sumPieces.toLocaleString()}</td>
-                    <td class="p-3 text-center border-r border-gray-300">-</td>
-                    <td class="p-3 text-center border-r border-gray-300 text-blue-700 font-bold">${sumFinal.toLocaleString()}</td>
-                    <td class="p-3 text-center border-r border-gray-300 text-red-600 font-bold">${sumTax.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                    <td class="p-3 text-center text-green-600 font-bold">${sumNet.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+      <!-- TAB 5: BILLING -->
+      <section id="tab-billing" class="hidden">
+        <div class="card">
+          <div class="sec-head">
+            <div>
+              <h2 class="sec-title">รายการค่ารับส่งพนักงาน (SF Intra-City Settlement &amp; Payroll - สรุปรายคน)</h2>
+              <p class="sec-sub">รอบการทำงาน: Payroll Week 46 | สรุปรายคน มีเลขที่บัญชี + หัก ณ ที่จ่าย 1% (คำนวณตรงตามจำนวนชิ้น × เลท)</p>
+            </div>
+            <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-green" id="btn-exp-billing">ส่งออกเป็น Excel (แนวนอน)</button>
+              <button type="button" class="btn-cyan" id="btn-print-billing">พิมพ์ / PDF (แนวนอน)</button>
+            </div>
+          </div>
+          <div class="filter-row no-print">
+            <strong>ตัวกรองข้อมูล:</strong>
+            <label>รหัส / Region / สถานี: <input type="text" id="filter-code" placeholder="เช่น 70000150 หรือ TPR" /></label>
+            <button type="button" class="btn-gray" id="btn-clear-billing">ล้างตัวกรอง</button>
+          </div>
+          <div class="table-wrap">
+            <table id="billing-table-element">
+              <thead>
+                <tr>
+                  <th>ลำดับ</th>
+                  <th>รหัสพนักงาน</th>
+                  <th>Region</th>
+                  <th>สถานี</th>
+                  <th>ประเภทรถ</th>
+                  <th>ชื่อ-นามสกุล</th>
+                  <th>ธนาคาร</th>
+                  <th>เลขที่บัญชี</th>
+                  <th>วันทำงาน</th>
+                  <th>รายได้จริง (Con DEL)</th>
+                  <th>เลท</th>
+                  <th>ยอดรวม</th>
+                  <th>หัก ณ ที่จ่าย 1%</th>
+                  <th>ยอดจ่ายสุทธิ</th>
                 </tr>
-            `;
-        }
+              </thead>
+              <tbody id="billing-tbody"></tbody>
+              <tfoot id="billing-tfoot"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 
-        function exportToExcel() {
-            const aggregatedList = getAggregatedBillingData();
-            const excelRows = aggregatedList.map((item, idx) => {
-                const tax1Percent = item.totalFinalCost * 0.01;
-                const netPaid = item.totalFinalCost - tax1Percent;
-                return {
-                    "ลำดับ": idx + 1,
-                    "รหัสพนักงาน": item.code,
-                    "Region": item.region,
-                    "สถานี": item.dc,
-                    "ประเภทรถ": item.position,
-                    "ชื่อ-นามสกุล": item.name,
-                    "ธนาคาร": item.bank,
-                    "เลขที่บัญชี": item.accNo,
-                    "วันทำงาน": item.days,
-                    "รายได้จริง (Con DEL)": item.totalPieces,
-                    "เลท": item.salaryRate,
-                    "ยอดรวม": item.totalFinalCost,
-                    "หัก ณ ที่จ่าย 1%": Number(tax1Percent.toFixed(2)),
-                    "ยอดจ่ายสุทธิ": Number(netPaid.toFixed(2))
-                };
+  <script>
+    (function () {
+      const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwN2cAzkZr4dUIeeOcTgh790IWGDoA5G8nI5LEjiAnIuvtNKp239CJIvhWnd73dj-vF5g/exec";
+      let employees = [];
+      let spreadsheetData = [];
+      let syncing = false;
+
+      const $ = (id) => document.getElementById(id);
+
+      function setStatus(kind, text) {
+        const badge = $("sync-status-badge");
+        const msg = $("sync-message");
+        if (msg) msg.textContent = text;
+        if (badge) {
+          badge.className = "status-pill" + (kind ? " " + kind : "");
+          badge.textContent =
+            kind === "loading" ? "กำลังซิงค์..." :
+            kind === "error" ? "มีปัญหาการเชื่อมต่อ" : "พร้อมใช้งาน";
+        }
+      }
+
+      function stampNow() {
+        const d = new Date();
+        const t = d.toLocaleDateString("th-TH", { year: "numeric", month: "short", day: "numeric" }) +
+          " " + d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        if ($("global-last-updated")) $("global-last-updated").textContent = "อัปเดตล่าสุด: " + t;
+      }
+
+      function fmtNum(n, dec = 0) {
+        const v = Number(n || 0);
+        return dec > 0
+          ? v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec })
+          : v.toLocaleString("en-US");
+      }
+
+      function parseNum(v, fb = 0) {
+        if (v === null || v === undefined || v === "") return fb;
+        const n = Number(String(v).replace(/,/g, "").replace(/[^\d.-]/g, ""));
+        return Number.isNaN(n) ? fb : n;
+      }
+
+      function cleanDate(v) {
+        if (!v) return "ไม่ระบุวันที่";
+        const s = String(v).trim();
+        if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(s)) return s;
+        const d = new Date(s);
+        if (!Number.isNaN(d.getTime())) {
+          return String(d.getDate()).padStart(2, "0") + "/" +
+            String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+        }
+        return s;
+      }
+
+      function extractArr(res) {
+        if (Array.isArray(res)) return res;
+        if (res && typeof res === "object") {
+          for (const k of ["data", "daily", "employees", "result", "rows"]) {
+            if (Array.isArray(res[k])) return res[k];
+          }
+        }
+        return [];
+      }
+
+      function fetchWithTimeout(url, ms = 10000) {
+        return new Promise((resolve, reject) => {
+          const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          const timer = setTimeout(() => {
+            if (ctrl) ctrl.abort();
+            reject(new Error("หมดเวลาการเชื่อมต่อ (Timeout)"));
+          }, ms);
+
+          fetch(url, { cache: "no-store", redirect: "follow", signal: ctrl ? ctrl.signal : undefined })
+            .then((r) => {
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              return r.text();
+            })
+            .then((txt) => {
+              clearTimeout(timer);
+              try {
+                resolve(JSON.parse(txt));
+              } catch (_) {
+                reject(new Error("ผลลัพธ์ไม่ใช่ JSON"));
+              }
+            })
+            .catch((err) => {
+              clearTimeout(timer);
+              reject(err);
             });
-
-            const ws = XLSX.utils.json_to_sheet(excelRows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Billing Summary");
-            XLSX.writeFile(wb, "Hetai_Billing_Summary_Full.xlsx");
-        }
-
-        function exportCSV() {
-            const aggregatedList = getAggregatedBillingData();
-            const headers = ["ลำดับ", "รหัสพนักงาน", "Region", "สถานี", "ประเภทรถ", "ชื่อ-นามสกุล", "ธนาคาร", "เลขที่บัญชี", "วันทำงาน", "Con DEL", "เลท", "ยอดรวม", "หัก ณ ที่จ่าย 1%", "ยอดจ่ายสุทธิ"];
-            const rows = aggregatedList.map((item, idx) => {
-                const tax1 = (item.totalFinalCost * 0.01).toFixed(2);
-                const net = (item.totalFinalCost * 0.99).toFixed(2);
-                return [idx + 1, item.code, `"${item.region}"`, `"${item.dc}"`, item.position, `"${item.name}"`, item.bank, `"${item.accNo}"`, item.days, item.totalPieces, item.salaryRate, item.totalFinalCost, tax1, net].join(',');
-            });
-            const csvContent = "\uFEFF" + [headers.join(','), ...rows].join('\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = "Hetai_Billing_Summary.csv";
-            a.click();
-            URL.revokeObjectURL(url);
-        }
-
-        window.addEventListener('DOMContentLoaded', function () {
-            updateTimestamp();
-            switchTab('dashboard');
-            fetchAllDataFromSheets(false);
         });
-    </script>
+      }
+
+      function fetchJsonp(url, ms = 10000) {
+        return new Promise((resolve, reject) => {
+          const cbName = "__hetai_cb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+          const script = document.createElement("script");
+          const timer = setTimeout(() => {
+            cleanup();
+            reject(new Error("JSONP Timeout"));
+          }, ms);
+
+          function cleanup() {
+            clearTimeout(timer);
+            delete window[cbName];
+            if (script.parentNode) script.parentNode.removeChild(script);
+          }
+
+          window[cbName] = (data) => {
+            cleanup();
+            resolve(data);
+          };
+
+          const sep = url.indexOf("?") >= 0 ? "&" : "?";
+          script.src = url + sep + "callback=" + cbName;
+          script.onerror = () => {
+            cleanup();
+            reject(new Error("โหลด JSONP ไม่สำเร็จ"));
+          };
+          document.body.appendChild(script);
+        });
+      }
+
+      async function loadSheetType(type) {
+        const url = `${WEB_APP_URL}?type=${type}&t=${Date.now()}`;
+        try {
+          return await fetchWithTimeout(url, 10000);
+        } catch (_) {
+          return await fetchJsonp(url, 10000);
+        }
+      }
+
+      async function syncAll(showAlert = false) {
+        if (syncing) return;
+        syncing = true;
+        setStatus("loading", "กำลังดึงข้อมูล Employees และ DailyData...");
+        try {
+          const [empRaw, dailyRaw] = await Promise.all([
+            loadSheetType("employees"),
+            loadSheetType("daily")
+          ]);
+
+          const empArr = extractArr(empRaw);
+          employees = empArr.map((r) => ({
+            code: String(r.code || r.kid || r.KID || r["รหัสพนักงาน"] || "").trim(),
+            name: String(r.name || r.Name || r["ชื่อ-นามสกุล"] || r["ชื่อ"] || "").trim(),
+            position: String(r.position || r.Position || r["ประเภทรถ"] || "4W Driver").trim(),
+            dc: String(r.dc || r.DC || r.station || r["สถานี"] || "ไม่ระบุสถานี").trim() || "ไม่ระบุสถานี",
+            region: String(r.region || r.Region || r.hr || r["Region"] || "ไม่ระบุ Region").trim() || "ไม่ระบุ Region",
+            salary: parseNum(r.salary ?? r.rate ?? r.delFee ?? r["เลท"], 13),
+            bank: String(r.bank || r["ธนาคาร"] || "-").trim(),
+            accNo: String(r.accNo ?? r.accountNo ?? r["เลขที่บัญชี"] || "-").trim(),
+            status: String(r.status || r["สถานะ"] || "ทำงานอยู่").trim()
+          })).filter((x) => x.code);
+
+          const dailyArr = extractArr(dailyRaw);
+          spreadsheetData = dailyArr.map((r) => {
+            const code = String(r.code || r.kid || r.KID || r["รหัสพนักงาน"] || "").trim();
+            const m = employees.find((e) => e.code === code) || {};
+            const pieces = parseNum(
+              r.rawCost ?? r.conDel ?? r.con_del ?? r["Con DEL"] ?? r.pieces ?? r["จำนวนชิ้น"] ?? r["POD"],
+              0
+            );
+            return {
+              date: cleanDate(r.date || r.Date || r["วันที่"]),
+              code,
+              name: String(r.name || r.Name || r["ชื่อ-นามสกุล"] || m.name || "ไม่ระบุชื่อ").trim(),
+              region: String(r.region || r.Region || m.region || "ไม่ระบุ Region").trim() || "ไม่ระบุ Region",
+              position: String(r.position || r.Position || m.position || "4W Driver").trim(),
+              dc: String(r.dc || r.DC || r.station || m.dc || "ไม่ระบุสถานี").trim() || "ไม่ระบุสถานี",
+              rawCost: pieces
+            };
+          }).filter((x) => x.code);
+
+          $("count-emp").textContent = fmtNum(employees.length);
+          $("count-daily").textContent = fmtNum(spreadsheetData.length);
+          populateDC();
+          renderAll();
+          stampNow();
+          setStatus("", `ซิงค์สำเร็จ: พนักงาน ${fmtNum(employees.length)} | รายวัน ${fmtNum(spreadsheetData.length)}`);
+        } catch (err) {
+          setStatus("error", "เชื่อมต่อไม่สำเร็จ: " + err.message);
+          if (showAlert) alert("ดึงข้อมูลไม่สำเร็จ: " + err.message);
+        } finally {
+          syncing = false;
+        }
+      }
+
+      function getRate(code) {
+        const found = employees.find((e) => e.code === code);
+        return found ? Number(found.salary || 13) : 13;
+      }
+
+      function populateDC() {
+        const sel = $("filter-dashboard-dc");
+        if (!sel) return;
+        const prev = sel.value || "ALL";
+        const set = new Set();
+        spreadsheetData.forEach((r) => set.add(r.dc || "ไม่ระบุสถานี"));
+        sel.innerHTML = `<option value="ALL">ทุกสถานี</option>` +
+          [...set].sort().map((dc) => `<option value="${dc}">${dc}</option>`).join("");
+        if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+      }
+
+      function groupSummary(rows, keyName) {
+        const map = {};
+        rows.forEach((r) => {
+          const k = String(r[keyName] || "ไม่ระบุ").trim() || "ไม่ระบุ";
+          const cost = Number(r.rawCost || 0) * getRate(r.code);
+          if (!map[k]) map[k] = { key: k, people: new Set(), days: 0, pod: 0, cost: 0 };
+          map[k].people.add(r.code);
+          map[k].days += 1;
+          map[k].pod += Number(r.rawCost || 0);
+          map[k].cost += cost;
+        });
+        return Object.values(map).map((x) => {
+          const avg = x.days > 0 ? x.pod / x.days : 0;
+          const tax = x.cost * 0.01;
+          return { key: x.key, peopleCount: x.people.size, days: x.days, pod: x.pod, avg, cost: x.cost, tax, net: x.cost - tax };
+        }).sort((a, b) => b.cost - a.cost);
+      }
+
+      function renderDashboard() {
+        const dcSel = $("filter-dashboard-dc") ? $("filter-dashboard-dc").value : "ALL";
+        const rows = dcSel === "ALL" ? spreadsheetData : spreadsheetData.filter((r) => (r.dc || "ไม่ระบุสถานี") === dcSel);
+
+        const regList = groupSummary(rows, "region");
+        const dcList = groupSummary(rows, "dc");
+
+        const totalPeople = new Set(rows.map((r) => r.code)).size;
+        const totalDays = rows.length;
+        const totalPod = rows.reduce((s, r) => s + Number(r.rawCost || 0), 0);
+        const totalAvg = totalDays > 0 ? totalPod / totalDays : 0;
+        const totalCost = regList.reduce((s, x) => s + x.cost, 0);
+        const totalTax = totalCost * 0.01;
+        const totalNet = totalCost - totalTax;
+
+        $("stat-total-people").textContent = fmtNum(totalPeople);
+        $("stat-total-pod").textContent = fmtNum(totalPod);
+        $("stat-total-cost").textContent = fmtNum(totalCost);
+        $("stat-total-tax").textContent = fmtNum(totalTax, 2);
+        $("stat-total-net").textContent = fmtNum(totalNet, 2);
+
+        function paintTable(list, tbodyId, tfootId, emptyText) {
+          const tb = $(tbodyId), tf = $(tfootId);
+          if (!list.length) {
+            tb.innerHTML = `<tr><td colspan="9" style="padding:18px;color:#9ca3af;">${emptyText}</td></tr>`;
+            tf.innerHTML = "";
+            return;
+          }
+          tb.innerHTML = list.map((x, i) => `
+            <tr>
+              <td class="mono">${i + 1}</td>
+              <td class="bold">${x.key}</td>
+              <td class="mono c-blue bold">${fmtNum(x.peopleCount)}</td>
+              <td class="mono">${fmtNum(x.days)}</td>
+              <td class="mono c-amber bold">${fmtNum(x.pod)}</td>
+              <td class="mono">${fmtNum(x.avg, 2)}</td>
+              <td class="mono c-blue bold">${fmtNum(x.cost)}</td>
+              <td class="mono c-red">${fmtNum(x.tax, 2)}</td>
+              <td class="mono c-green bold">${fmtNum(x.net, 2)}</td>
+            </tr>
+          `).join("");
+          tf.innerHTML = `
+            <tr>
+              <td colspan="2" style="text-align:right;">GRAND TOTAL</td>
+              <td class="c-blue">${fmtNum(totalPeople)}</td>
+              <td>${fmtNum(totalDays)}</td>
+              <td class="c-amber">${fmtNum(totalPod)}</td>
+              <td>${fmtNum(totalAvg, 2)}</td>
+              <td class="c-blue">${fmtNum(totalCost)}</td>
+              <td class="c-red">${fmtNum(totalTax, 2)}</td>
+              <td class="c-green">${fmtNum(totalNet, 2)}</td>
+            </tr>
+          `;
+        }
+
+        paintTable(regList, "region-summary-tbody", "region-summary-tfoot", "ยังไม่มีข้อมูลสรุปตาม Region");
+        paintTable(dcList, "dc-summary-tbody", "dc-summary-tfoot", "ยังไม่มีข้อมูลสรุปตามสถานี");
+      }
+
+      function renderDailyRaw() {
+        const dF = ($("filter-raw-date").value || "").trim().toLowerCase();
+        const cF = ($("filter-raw-code").value || "").trim().toLowerCase();
+        const rows = spreadsheetData.filter((r) => {
+          const okD = !dF || r.date.toLowerCase().includes(dF);
+          const okC = !cF || r.code.toLowerCase().includes(cF) || r.name.toLowerCase().includes(cF) ||
+            r.region.toLowerCase().includes(cF) || r.dc.toLowerCase().includes(cF);
+          return okD && okC;
+        });
+
+        const tb = $("daily-raw-tbody"), tf = $("daily-raw-tfoot");
+        if (!rows.length) {
+          tb.innerHTML = `<tr><td colspan="10" style="padding:18px;color:#9ca3af;">ไม่พบข้อมูลรายการรายวัน</td></tr>`;
+          tf.innerHTML = "";
+          return;
+        }
+        let sPod = 0, sMoney = 0;
+        tb.innerHTML = rows.map((r, i) => {
+          const rate = getRate(r.code);
+          const money = r.rawCost * rate;
+          sPod += r.rawCost;
+          sMoney += money;
+          return `
+            <tr>
+              <td class="mono">${i + 1}</td>
+              <td class="mono bold">${r.date}</td>
+              <td class="mono c-blue bold">${r.code}</td>
+              <td class="bold">${r.name}</td>
+              <td class="c-amber bold">${r.region}</td>
+              <td>${r.position}</td>
+              <td class="c-cyan bold">${r.dc}</td>
+              <td class="mono c-amber bold">${fmtNum(r.rawCost)}</td>
+              <td class="mono">${rate}</td>
+              <td class="mono c-green bold">${fmtNum(money)}</td>
+            </tr>
+          `;
+        }).join("");
+        tf.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align:right;">TOTAL (${fmtNum(rows.length)})</td>
+            <td class="c-amber">${fmtNum(sPod)}</td>
+            <td>-</td>
+            <td class="c-green">${fmtNum(sMoney)}</td>
+          </tr>
+        `;
+      }
+
+      function renderEmployees() {
+        const tb = $("employee-directory-tbody");
+        if (!employees.length) {
+          tb.innerHTML = `<tr><td colspan="9" style="padding:18px;color:#9ca3af;">ยังไม่มีข้อมูลพนักงาน</td></tr>`;
+          return;
+        }
+        tb.innerHTML = employees.map((e) => `
+          <tr>
+            <td class="mono c-blue bold">${e.code}</td>
+            <td class="bold">${e.name}</td>
+            <td class="c-amber bold">${e.region}</td>
+            <td class="mono">${e.position}</td>
+            <td class="mono c-cyan bold">${e.dc}</td>
+            <td>${e.bank}</td>
+            <td class="mono c-blue">${e.accNo}</td>
+            <td class="mono c-amber bold">${fmtNum(e.salary)}</td>
+            <td>${e.status}</td>
+          </tr>
+        `).join("");
+      }
+
+      function renderMatrix() {
+        const dates = [...new Set(spreadsheetData.map((r) => r.date))].filter((d) => d && d !== "ไม่ระบุวันที่").sort();
+        const map = {};
+        spreadsheetData.forEach((r) => {
+          if (!map[r.code]) {
+            map[r.code] = { code: r.code, name: r.name, position: r.position, dc: r.dc, rate: getRate(r.code), daily: {} };
+          }
+          if (!map[r.code].daily[r.date]) map[r.code].daily[r.date] = { pod: 0, cost: 0 };
+          map[r.code].daily[r.date].pod += r.rawCost;
+          map[r.code].daily[r.date].cost += r.rawCost * map[r.code].rate;
+        });
+
+        const f = ($("filter-matrix-code").value || "").trim().toLowerCase();
+        const list = Object.values(map).filter((x) =>
+          !f || x.code.toLowerCase().includes(f) || x.name.toLowerCase().includes(f) || x.dc.toLowerCase().includes(f)
+        );
+
+        let h1 = `<tr>
+          <th rowspan="2">ลำดับ</th><th rowspan="2">รหัสพนักงาน</th><th rowspan="2">ชื่อ-นามสกุล</th>
+          <th rowspan="2">ประเภทรถ</th><th rowspan="2">สถานี</th>`;
+        dates.forEach((d) => { h1 += `<th colspan="2">${d}</th>`; });
+        h1 += `<th rowspan="2">วันทำงาน</th><th rowspan="2">Total POD</th><th rowspan="2">Total Cost</th></tr>`;
+
+        let h2 = `<tr>`;
+        dates.forEach(() => { h2 += `<th>ชิ้น</th><th>Cost</th>`; });
+        h2 += `</tr>`;
+        $("matrix-thead").innerHTML = h1 + h2;
+
+        const tb = $("matrix-tbody"), tf = $("matrix-tfoot");
+        if (!list.length) {
+          tb.innerHTML = `<tr><td colspan="${8 + dates.length * 2}" style="padding:18px;color:#9ca3af;">ไม่พบข้อมูลยอดวิ่งรายวัน</td></tr>`;
+          tf.innerHTML = "";
+          return;
+        }
+
+        let gDays = 0, gPod = 0, gCost = 0;
+        const dTot = {};
+        dates.forEach((d) => (dTot[d] = { pod: 0, cost: 0 }));
+
+        tb.innerHTML = list.map((emp, idx) => {
+          let eDays = 0, ePod = 0, eCost = 0;
+          let cells = "";
+          dates.forEach((d) => {
+            const cell = emp.daily[d];
+            if (cell && cell.pod > 0) {
+              eDays += 1; ePod += cell.pod; eCost += cell.cost;
+              dTot[d].pod += cell.pod; dTot[d].cost += cell.cost;
+              cells += `<td class="mono c-amber bold">${fmtNum(cell.pod)}</td><td class="mono c-blue">${fmtNum(cell.cost)}</td>`;
+            } else {
+              cells += `<td style="color:#d1d5db;">-</td><td style="color:#d1d5db;">-</td>`;
+            }
+          });
+          gDays += eDays; gPod += ePod; gCost += eCost;
+          return `
+            <tr>
+              <td class="mono">${idx + 1}</td>
+              <td class="mono c-blue bold">${emp.code}</td>
+              <td class="bold">${emp.name}</td>
+              <td>${emp.position}</td>
+              <td class="c-cyan bold">${emp.dc}</td>
+              ${cells}
+              <td class="mono bold">${eDays}</td>
+              <td class="mono c-amber bold">${fmtNum(ePod)}</td>
+              <td class="mono c-green bold">${fmtNum(eCost)}</td>
+            </tr>
+          `;
+        }).join("");
+
+        let fCells = "";
+        dates.forEach((d) => {
+          fCells += `<td class="c-amber">${fmtNum(dTot[d].pod)}</td><td class="c-blue">${fmtNum(dTot[d].cost)}</td>`;
+        });
+        tf.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align:right;">Grand Total</td>
+            ${fCells}
+            <td>${fmtNum(gDays)}</td>
+            <td class="c-amber">${fmtNum(gPod)}</td>
+            <td class="c-green">${fmtNum(gCost)}</td>
+          </tr>
+        `;
+      }
+
+      function getBillingRows() {
+        const f = ($("filter-code").value || "").trim().toLowerCase();
+        const map = {};
+        spreadsheetData.forEach((r) => {
+          const m = employees.find((e) => e.code === r.code) || {};
+          if (!map[r.code]) {
+            map[r.code] = {
+              code: r.code, name: r.name || m.name || "-", region: r.region || m.region || "-",
+              dc: r.dc || m.dc || "-", position: r.position || m.position || "4W Driver",
+              bank: m.bank || "-", accNo: m.accNo || "-", rate: getRate(r.code),
+              days: 0, pod: 0, total: 0
+            };
+          }
+          map[r.code].days += 1;
+          map[r.code].pod += r.rawCost;
+          map[r.code].total += r.rawCost * map[r.code].rate;
+        });
+        return Object.values(map).filter((x) =>
+          !f || x.code.toLowerCase().includes(f) || x.name.toLowerCase().includes(f) ||
+          x.region.toLowerCase().includes(f) || x.dc.toLowerCase().includes(f)
+        );
+      }
+
+      function renderBilling() {
+        const list = getBillingRows();
+        const tb = $("billing-tbody"), tf = $("billing-tfoot");
+        if (!list.length) {
+          tb.innerHTML = `<tr><td colspan="14" style="padding:18px;color:#9ca3af;">ไม่มีข้อมูลสำหรับสรุปใบวางบิล</td></tr>`;
+          tf.innerHTML = "";
+          return;
+        }
+        let sDays = 0, sPod = 0, sTot = 0, sTax = 0, sNet = 0;
+        tb.innerHTML = list.map((x, i) => {
+          const tax = x.total * 0.01;
+          const net = x.total - tax;
+          sDays += x.days; sPod += x.pod; sTot += x.total; sTax += tax; sNet += net;
+          return `
+            <tr>
+              <td class="mono">${i + 1}</td>
+              <td class="mono c-blue bold">${x.code}</td>
+              <td class="c-amber bold">${x.region}</td>
+              <td class="c-cyan bold">${x.dc}</td>
+              <td>${x.position}</td>
+              <td class="bold">${x.name}</td>
+              <td>${x.bank}</td>
+              <td class="mono c-blue">${x.accNo}</td>
+              <td class="mono bold">${x.days}</td>
+              <td class="mono c-amber bold">${fmtNum(x.pod)}</td>
+              <td class="mono">${x.rate}</td>
+              <td class="mono c-blue bold">${fmtNum(x.total)}</td>
+              <td class="mono c-red">${fmtNum(tax, 2)}</td>
+              <td class="mono c-green bold">${fmtNum(net, 2)}</td>
+            </tr>
+          `;
+        }).join("");
+        tf.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align:right;">GRAND TOTAL</td>
+            <td>${fmtNum(sDays)}</td>
+            <td class="c-amber">${fmtNum(sPod)}</td>
+            <td>-</td>
+            <td class="c-blue">${fmtNum(sTot)}</td>
+            <td class="c-red">${fmtNum(sTax, 2)}</td>
+            <td class="c-green">${fmtNum(sNet, 2)}</td>
+          </tr>
+        `;
+      }
+
+      function renderAll() {
+        renderDashboard();
+        renderDailyRaw();
+        renderEmployees();
+        renderMatrix();
+        renderBilling();
+      }
+
+      function switchTab(tab) {
+        ["dashboard", "daily-input", "employees", "spreadsheet", "billing"].forEach((t) => {
+          const sec = $("tab-" + t);
+          const btn = $("nav-" + t);
+          if (sec) sec.classList.toggle("hidden", t !== tab);
+          if (btn) btn.classList.toggle("active", t === tab);
+        });
+        renderAll();
+      }
+
+      function writeXlsx(rows, sheetName, fileName) {
+        if (typeof XLSX === "undefined") {
+          alert("ไลบรารี Excel ยังไม่พร้อม");
+          return;
+        }
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+        XLSX.writeFile(wb, fileName);
+      }
+
+      function exportCsv() {
+        const list = getBillingRows();
+        const headers = ["ลำดับ","รหัสพนักงาน","Region","สถานี","ประเภทรถ","ชื่อ-นามสกุล","ธนาคาร","เลขที่บัญชี","วันทำงาน","Con DEL","เลท","ยอดรวม","หัก ณ ที่จ่าย 1%","ยอดจ่ายสุทธิ"];
+        const lines = list.map((x, i) => {
+          const tax = (x.total * 0.01).toFixed(2);
+          const net = (x.total * 0.99).toFixed(2);
+          return [i + 1, x.code, `"${x.region}"`, `"${x.dc}"`, x.position, `"${x.name}"`, x.bank, `"${x.accNo}"`, x.days, x.pod, x.rate, x.total, tax, net].join(",");
+        });
+        const blob = new Blob(["\uFEFF" + [headers.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "Hetai_Billing_Summary.csv";
+        a.click();
+      }
+
+      function bindEvents() {
+        document.querySelectorAll("[data-tab]").forEach((btn) => {
+          btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+        });
+
+        $("btn-toggle-finance").addEventListener("click", () => {
+          const sub = $("finance-submenu");
+          const arr = $("finance-arrow");
+          sub.classList.toggle("hidden");
+          arr.textContent = sub.classList.contains("hidden") ? "▸" : "▾";
+        });
+
+        ["btn-sync-side", "btn-sync-daily", "btn-sync-emp", "btn-sync-matrix"].forEach((id) => {
+          $(id).addEventListener("click", () => syncAll(true));
+        });
+
+        $("btn-export-csv").addEventListener("click", exportCsv);
+        $("filter-dashboard-dc").addEventListener("change", renderDashboard);
+        $("btn-reset-dc").addEventListener("click", () => {
+          $("filter-dashboard-dc").value = "ALL";
+          renderDashboard();
+        });
+
+        $("filter-raw-date").addEventListener("input", renderDailyRaw);
+        $("filter-raw-code").addEventListener("input", renderDailyRaw);
+        $("btn-clear-raw").addEventListener("click", () => {
+          $("filter-raw-date").value = "";
+          $("filter-raw-code").value = "";
+          renderDailyRaw();
+        });
+
+        $("filter-matrix-code").addEventListener("input", renderMatrix);
+        $("btn-clear-matrix").addEventListener("click", () => {
+          $("filter-matrix-code").value = "";
+          renderMatrix();
+        });
+
+        $("filter-code").addEventListener("input", renderBilling);
+        $("btn-clear-billing").addEventListener("click", () => {
+          $("filter-code").value = "";
+          renderBilling();
+        });
+
+        $("btn-exp-region").addEventListener("click", () => {
+          const dcSel = $("filter-dashboard-dc").value;
+          const rows = dcSel === "ALL" ? spreadsheetData : spreadsheetData.filter((r) => r.dc === dcSel);
+          writeXlsx(groupSummary(rows, "region").map((x, i) => ({
+            "ลำดับ": i + 1, "Region": x.key, "จำนวนคน": x.peopleCount, "วันทำงานรวม": x.days,
+            "POD รวม": x.pod, "POD เฉลี่ย": Number(x.avg.toFixed(2)), "ค่าใช้จ่ายรวม": x.cost,
+            "หัก ณ ที่จ่าย 1%": Number(x.tax.toFixed(2)), "ยอดจ่ายสุทธิ": Number(x.net.toFixed(2))
+          })), "Summary by Region", "Hetai_Summary_By_Region.xlsx");
+        });
+
+        $("btn-exp-dc").addEventListener("click", () => {
+          const dcSel = $("filter-dashboard-dc").value;
+          const rows = dcSel === "ALL" ? spreadsheetData : spreadsheetData.filter((r) => r.dc === dcSel);
+          writeXlsx(groupSummary(rows, "dc").map((x, i) => ({
+            "ลำดับ": i + 1, "สถานี": x.key, "จำนวนคน": x.peopleCount, "วันทำงานรวม": x.days,
+            "POD รวม": x.pod, "POD เฉลี่ย": Number(x.avg.toFixed(2)), "ค่าใช้จ่ายรวม": x.cost,
+            "หัก ณ ที่จ่าย 1%": Number(x.tax.toFixed(2)), "ยอดจ่ายสุทธิ": Number(x.net.toFixed(2))
+          })), "Summary by Station", "Hetai_Summary_By_Station.xlsx");
+        });
+
+        $("btn-exp-matrix").addEventListener("click", () => {
+          if (typeof XLSX === "undefined") return;
+          const ws = XLSX.utils.table_to_sheet($("matrix-table"));
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, "Matrix Daily Report");
+          XLSX.writeFile(wb, "Hetai_Matrix_Daily_Report.xlsx");
+        });
+
+        $("btn-exp-billing").addEventListener("click", () => {
+          writeXlsx(getBillingRows().map((x, i) => {
+            const tax = x.total * 0.01;
+            return {
+              "ลำดับ": i + 1, "รหัสพนักงาน": x.code, "Region": x.region, "สถานี": x.dc,
+              "ประเภทรถ": x.position, "ชื่อ-นามสกุล": x.name, "ธนาคาร": x.bank, "เลขที่บัญชี": x.accNo,
+              "วันทำงาน": x.days, "รายได้จริง (Con DEL)": x.pod, "เลท": x.rate, "ยอดรวม": x.total,
+              "หัก ณ ที่จ่าย 1%": Number(tax.toFixed(2)), "ยอดจ่ายสุทธิ": Number((x.total - tax).toFixed(2))
+            };
+          }), "Billing Summary", "Hetai_Billing_Summary_Full.xlsx");
+        });
+
+        $("btn-print-matrix").addEventListener("click", () => window.print());
+        $("btn-print-billing").addEventListener("click", () => window.print());
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        bindEvents();
+        stampNow();
+        switchTab("dashboard");
+        syncAll(false);
+      });
+    })();
+  </script>
 </body>
 </html>
