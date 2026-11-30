@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hetai Network & Fleet Operations Dashboard</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -16,9 +16,12 @@
       display: flex;
       flex-direction: column;
     }
-    button, select, input { font-family: inherit; }
-    button { cursor: pointer; }
+    button, select, input, label { font-family: inherit; }
+    button, label.nav-btn { cursor: pointer; user-select: none; }
     .hidden { display: none !important; }
+
+    /* ซ่อน radio switcher */
+    .tab-radio { position: absolute; opacity: 0; pointer-events: none; }
 
     .topbar {
       height: 56px;
@@ -67,7 +70,6 @@
       display: flex; align-items: center; justify-content: space-between;
     }
     .nav-btn:hover { background: #1f2937; color: #fff; }
-    .nav-btn.active { background: #1f2937; color: #fff; font-weight: 700; }
     .submenu { padding-left: 14px; display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
     .side-foot { padding: 12px; border-top: 1px solid #1f2937; display: flex; flex-direction: column; gap: 8px; }
     .btn-primary {
@@ -82,6 +84,27 @@
     .btn-secondary:hover { background: #1e293b; color: #fff; }
 
     .main { flex: 1; padding: 20px; overflow-x: auto; display: flex; flex-direction: column; gap: 18px; }
+    .tab-panel { display: none; }
+
+    /* สลับหน้าด้วย CSS ล้วน ไม่พึ่ง JS */
+    #r-dashboard:checked ~ .shell #panel-dashboard,
+    #r-daily:checked ~ .shell #panel-daily,
+    #r-employees:checked ~ .shell #panel-employees,
+    #r-spreadsheet:checked ~ .shell #panel-spreadsheet,
+    #r-billing:checked ~ .shell #panel-billing {
+      display: block;
+    }
+
+    #r-dashboard:checked ~ .shell label[for="r-dashboard"],
+    #r-daily:checked ~ .shell label[for="r-daily"],
+    #r-employees:checked ~ .shell label[for="r-employees"],
+    #r-spreadsheet:checked ~ .shell label[for="r-spreadsheet"],
+    #r-billing:checked ~ .shell label[for="r-billing"] {
+      background: #1f2937;
+      color: #fff;
+      font-weight: 700;
+    }
+
     .card {
       background: #fff; border: 1px solid #e5e7eb; border-radius: 8px;
       padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04);
@@ -152,6 +175,13 @@
   </style>
 </head>
 <body>
+  <!-- ตัวควบคุมแท็บทำงานทันทีแม้ยังไม่รัน JS -->
+  <input class="tab-radio" type="radio" name="hetai_nav" id="r-dashboard" checked />
+  <input class="tab-radio" type="radio" name="hetai_nav" id="r-daily" />
+  <input class="tab-radio" type="radio" name="hetai_nav" id="r-employees" />
+  <input class="tab-radio" type="radio" name="hetai_nav" id="r-spreadsheet" />
+  <input class="tab-radio" type="radio" name="hetai_nav" id="r-billing" />
+
   <header class="topbar">
     <div class="brand">
       <div class="brand-badge">HT</div>
@@ -169,27 +199,27 @@
   <div class="shell">
     <aside class="sidebar">
       <nav class="nav">
-        <button type="button" class="nav-btn active" data-tab="dashboard" id="nav-dashboard">
+        <label class="nav-btn" for="r-dashboard">
           <span>คอนโซล (Dashboard)</span>
-        </button>
-        <button type="button" class="nav-btn" data-tab="daily-input" id="nav-daily-input">
+        </label>
+        <label class="nav-btn" for="r-daily">
           <span style="color:#facc15;font-weight:700;">ดึงข้อมูล &amp; ซิงค์รายวัน</span>
-        </button>
-        <button type="button" class="nav-btn" data-tab="employees" id="nav-employees">
+        </label>
+        <label class="nav-btn" for="r-employees">
           <span>การจัดการพนักงาน</span>
-        </button>
+        </label>
         <div>
-          <button type="button" class="nav-btn" id="btn-toggle-finance">
+          <div class="nav-btn" style="cursor:default;">
             <span style="font-weight:700;">การเงิน</span>
-            <span id="finance-arrow">▾</span>
-          </button>
-          <div class="submenu" id="finance-submenu">
-            <button type="button" class="nav-btn" data-tab="spreadsheet" id="nav-spreadsheet">
+            <span>▾</span>
+          </div>
+          <div class="submenu">
+            <label class="nav-btn" for="r-spreadsheet">
               <span>Spreadsheet (เมทริกซ์รายวัน)</span>
-            </button>
-            <button type="button" class="nav-btn" data-tab="billing" id="nav-billing">
+            </label>
+            <label class="nav-btn" for="r-billing">
               <span>ใบวางบิลค่าขนส่ง (สรุปรายคน)</span>
-            </button>
+            </label>
           </div>
         </div>
       </nav>
@@ -209,7 +239,8 @@
         <div id="sync-message" style="color:#4b5563;">พร้อมใช้งาน — กด "ซิงค์ข้อมูลใหม่" เพื่อดึงข้อมูล</div>
       </div>
 
-      <section id="tab-dashboard">
+      <!-- TAB 1: DASHBOARD -->
+      <section class="tab-panel" id="panel-dashboard">
         <div class="card" style="margin-bottom:14px;">
           <div class="filter-row" style="margin-bottom:0;">
             <strong>กรองตามสถานี (DC):</strong>
@@ -302,7 +333,8 @@
         </div>
       </section>
 
-      <section id="tab-daily-input" class="hidden">
+      <!-- TAB 2: DAILY INPUT -->
+      <section class="tab-panel" id="panel-daily">
         <div class="card">
           <div class="sec-head">
             <div>
@@ -340,7 +372,8 @@
         </div>
       </section>
 
-      <section id="tab-employees" class="hidden">
+      <!-- TAB 3: EMPLOYEES -->
+      <section class="tab-panel" id="panel-employees">
         <div class="card">
           <div class="sec-head">
             <div>
@@ -370,7 +403,8 @@
         </div>
       </section>
 
-      <section id="tab-spreadsheet" class="hidden">
+      <!-- TAB 4: SPREADSHEET MATRIX -->
+      <section class="tab-panel" id="panel-spreadsheet">
         <div class="card">
           <div class="sec-head">
             <div>
@@ -398,7 +432,8 @@
         </div>
       </section>
 
-      <section id="tab-billing" class="hidden">
+      <!-- TAB 5: BILLING -->
+      <section class="tab-panel" id="panel-billing">
         <div class="card">
           <div class="sec-head">
             <div>
@@ -950,19 +985,9 @@
         renderBilling();
       }
 
-      function switchTab(tab) {
-        ["dashboard", "daily-input", "employees", "spreadsheet", "billing"].forEach((t) => {
-          const sec = $("tab-" + t);
-          const btn = $("nav-" + t);
-          if (sec) sec.classList.toggle("hidden", t !== tab);
-          if (btn) btn.classList.toggle("active", t === tab);
-        });
-        renderAll();
-      }
-
       function writeXlsx(rows, sheetName, fileName) {
         if (typeof XLSX === "undefined") {
-          alert("ไลบรารี Excel ยังไม่พร้อม");
+          alert("ไลบรารี Excel ยังไม่พร้อม กรุณารอสักครู่แล้วกดใหม่");
           return;
         }
         const ws = XLSX.utils.json_to_sheet(rows);
@@ -987,17 +1012,6 @@
       }
 
       function bindEvents() {
-        document.querySelectorAll("[data-tab]").forEach((btn) => {
-          btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
-        });
-
-        $("btn-toggle-finance").addEventListener("click", () => {
-          const sub = $("finance-submenu");
-          const arr = $("finance-arrow");
-          sub.classList.toggle("hidden");
-          arr.textContent = sub.classList.contains("hidden") ? "▸" : "▾";
-        });
-
         ["btn-sync-side", "btn-sync-daily", "btn-sync-emp", "btn-sync-matrix"].forEach((id) => {
           $(id).addEventListener("click", () => syncAll(true));
         });
@@ -1073,12 +1087,10 @@
         $("btn-print-billing").addEventListener("click", () => window.print());
       }
 
-      document.addEventListener("DOMContentLoaded", () => {
-        bindEvents();
-        stampNow();
-        switchTab("dashboard");
-        syncAll(false);
-      });
+      bindEvents();
+      stampNow();
+      renderAll();
+      syncAll(false);
     })();
   </script>
 </body>
