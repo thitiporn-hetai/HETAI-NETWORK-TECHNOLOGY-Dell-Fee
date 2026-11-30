@@ -255,11 +255,11 @@
                         </div>
                         <div class="flex items-center space-x-1.5">
                             <label class="text-slate-500">วันที่:</label>
-                            <input type="text" id="filter-raw-date" oninput="renderDailyRawTable()" placeholder="เช่น 09/11/2026" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-36 focus:outline-none focus:border-amber-500">
+                            <input type="text" id="filter-raw-date" oninput="renderDailyRawTable()" placeholder="เช่น 23/11/26" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-36 focus:outline-none focus:border-amber-500">
                         </div>
                         <div class="flex items-center space-x-1.5">
                             <label class="text-slate-500">รหัส / ชื่อ / Region / สถานี:</label>
-                            <input type="text" id="filter-raw-code" oninput="renderDailyRawTable()" placeholder="เช่น 70000155 หรือ Central" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
+                            <input type="text" id="filter-raw-code" oninput="renderDailyRawTable()" placeholder="เช่น 70000150 หรือ BKKE1" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
                         </div>
                         <button onclick="document.getElementById('filter-raw-date').value=''; document.getElementById('filter-raw-code').value=''; renderDailyRawTable();" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium">
                             <i class="fa-solid fa-rotate-right mr-1"></i> ล้างตัวกรอง
@@ -353,7 +353,7 @@
                             <span class="font-bold text-slate-700"><i class="fa-solid fa-filter text-amber-500 mr-1"></i> ค้นหารหัส / ชื่อ / สถานี:</span>
                         </div>
                         <div class="flex items-center space-x-1.5">
-                            <input type="text" id="filter-matrix-code" oninput="renderMatrixTable()" placeholder="เช่น 70000155 หรือ LKB" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
+                            <input type="text" id="filter-matrix-code" oninput="renderMatrixTable()" placeholder="เช่น 70000150 หรือ TPR" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
                         </div>
                         <button onclick="document.getElementById('filter-matrix-code').value=''; renderMatrixTable();" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium">
                             <i class="fa-solid fa-rotate-right mr-1"></i> ล้างตัวกรอง
@@ -396,7 +396,7 @@
                         </div>
                         <div class="flex items-center space-x-1.5">
                             <label class="text-slate-500">รหัส / Region / สถานี:</label>
-                            <input type="text" id="filter-code" oninput="renderBillingTable()" placeholder="เช่น 70000155 หรือ LKB" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
+                            <input type="text" id="filter-code" oninput="renderBillingTable()" placeholder="เช่น 70000150 หรือ TPR" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
                         </div>
                         <button onclick="resetFilters()" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium">
                             <i class="fa-solid fa-rotate-right mr-1"></i> ล้างตัวกรอง
@@ -436,7 +436,7 @@
     <!-- Script Engine -->
     <script>
         let lastUpdatedTime = "-";
-        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw_ZLDR70rC_tT6O69fF3sjgqxJKrZ7B-DhTtxBsWK4Z_wlPn4Sq79cgVxuin7CUAINwA/exec";
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwN2cAzkZr4dUIeeOcTgh790IWGDoA5G8nI5LEjiAnIuvtNKp239CJIvhWnd73dj-vF5g/exec";
 
         let employees = [];
         let spreadsheetData = [];
@@ -510,6 +510,12 @@
             return [];
         }
 
+        async function fetchJson(url) {
+            const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        }
+
         async function fetchAllDataFromSheets(showAlertOnError = false) {
             if (isSyncing) return;
             if (!WEB_APP_URL || WEB_APP_URL.includes("ใส่_Web_App_URL")) {
@@ -522,8 +528,8 @@
 
             try {
                 const [empResRaw, dailyResRaw] = await Promise.all([
-                    fetch(`${WEB_APP_URL}?type=employees&t=${Date.now()}`).then(res => res.json()),
-                    fetch(`${WEB_APP_URL}?type=daily&t=${Date.now()}`).then(res => res.json())
+                    fetchJson(`${WEB_APP_URL}?type=employees&t=${Date.now()}`),
+                    fetchJson(`${WEB_APP_URL}?type=daily&t=${Date.now()}`)
                 ]);
 
                 console.log("Raw Employees:", empResRaw);
@@ -550,7 +556,7 @@
                         const code = String(dailyRow.code || dailyRow.kid || dailyRow.KID || dailyRow.id || dailyRow['รหัสพนักงาน'] || '').trim();
                         const matchedEmp = employees.find(emp => emp.code === code) || {};
                         const pieces = parseNumber(
-                            dailyRow.rawCost ?? dailyRow.conDel ?? dailyRow.con_del ?? dailyRow.pieces ?? dailyRow.del ?? dailyRow.cost ?? dailyRow['จำนวนชิ้น'] ?? dailyRow['POD'],
+                            dailyRow.rawCost ?? dailyRow.conDel ?? dailyRow.con_del ?? dailyRow['Con DEL'] ?? dailyRow.pieces ?? dailyRow.del ?? dailyRow.cost ?? dailyRow['จำนวนชิ้น'] ?? dailyRow['POD'],
                             0
                         );
                         return {
