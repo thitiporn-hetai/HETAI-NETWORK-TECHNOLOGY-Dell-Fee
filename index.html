@@ -499,7 +499,7 @@
 
     <script>
         let lastUpdatedTime = "-";
-        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxz55ehhHU4QBPwWT28jmSZuBHn4rE6waAobjQ7VoPCDwRTko45bTYI9ZgNUPFFPSNKTQ/exec";
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzHoMIzvVmv38P4rKYZJ8JmHb2y-y4wEYRLhxHdu0AwqurYTgUsxxiGt9XY5patiylG/exec";
 
         const BRANCH_PRICE_MASTER = {
             "HK2": { region: "BKKC1", rate2W: 8, rate4W: 13 },
@@ -597,6 +597,15 @@
         let spreadsheetData = [];
         let branchConfig = {};
         let isSyncing = false;
+
+        function pickField(obj, keys, fallback = '') {
+            for (const k of keys) {
+                if (obj && obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== '') {
+                    return obj[k];
+                }
+            }
+            return fallback;
+        }
 
         function isBikerPosition(positionText) {
             const pos = String(positionText || '').toLowerCase().trim();
@@ -766,20 +775,20 @@
                 const empArray = Array.isArray(empResRaw) ? empResRaw : (Array.isArray(empResRaw?.data) ? empResRaw.data : []);
                 if (empArray.length > 0) {
                     employees = empArray.map(empRow => {
-                        const dc = String(empRow.dc || empRow.station || empRow.DC || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี';
-                        const position = String(empRow.position || empRow.type || '4W Driver').trim();
+                        const dc = String(pickField(empRow, ['dc', 'DC', 'station', 'Station'], 'ไม่ระบุสถานี')).trim() || 'ไม่ระบุสถานี';
+                        const position = String(pickField(empRow, ['position', 'Position', 'type', 'Type'], '4W Driver')).trim();
                         const master = BRANCH_PRICE_MASTER[dc];
-                        const rawSalary = empRow.salary ?? empRow.rate ?? empRow.delFee;
+                        const rawSalary = pickField(empRow, ['salary', 'Salary', 'rate', 'Rate', 'delFee', 'Del Fee'], '');
                         return {
-                            code: String(empRow.code || empRow.kid || empRow.id || '').trim(),
-                            name: String(empRow.name || '').trim(),
+                            code: String(pickField(empRow, ['code', 'Code', 'kid', 'KID', 'id', 'ID'], '')).trim(),
+                            name: String(pickField(empRow, ['name', 'Name'], '')).trim(),
                             position: position,
                             dc: dc,
-                            region: String(empRow.region || empRow.Region || empRow.hr || empRow.HR || (master ? master.region : 'ไม่ระบุ Region')).trim() || 'ไม่ระบุ Region',
+                            region: String(pickField(empRow, ['region', 'Region', 'hr', 'HR'], master ? master.region : 'ไม่ระบุ Region')).trim() || 'ไม่ระบุ Region',
                             salary: resolveEmployeeRate(position, dc, rawSalary),
-                            bank: String(empRow.bank || '-').trim(),
-                            accNo: String(empRow.accNo ?? empRow.accountNo ?? empRow.acc_no ?? '-').trim(),
-                            status: String(empRow.status || 'ทำงานอยู่').trim()
+                            bank: String(pickField(empRow, ['bank', 'Bank'], '-')).trim(),
+                            accNo: String(pickField(empRow, ['accNo', 'AccNo', 'accountNo', 'Account No', 'acc_no'], '-')).trim(),
+                            status: String(pickField(empRow, ['status', 'Status'], 'ทำงานอยู่')).trim()
                         };
                     }).filter(emp => emp.code !== '');
                 }
@@ -787,22 +796,22 @@
                 const dailyArray = Array.isArray(dailyResRaw) ? dailyResRaw : (Array.isArray(dailyResRaw?.data) ? dailyResRaw.data : []);
                 if (dailyArray.length > 0) {
                     spreadsheetData = dailyArray.map(dailyRow => {
-                        const code = String(dailyRow.code || dailyRow.kid || '').trim();
+                        const code = String(pickField(dailyRow, ['code', 'Code', 'kid', 'KID', 'id', 'ID'], '')).trim();
                         const matchedEmp = employees.find(emp => emp.code === code) || {};
-                        const dcCode = String(dailyRow.dc || dailyRow.station || dailyRow.DC || matchedEmp.dc || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี';
-                        const position = String(dailyRow.position || matchedEmp.position || '4W Driver').trim();
+                        const dcCode = String(pickField(dailyRow, ['dc', 'DC', 'station', 'Station'], matchedEmp.dc || 'ไม่ระบุสถานี')).trim() || 'ไม่ระบุสถานี';
+                        const position = String(pickField(dailyRow, ['position', 'Position', 'type', 'Type'], matchedEmp.position || '4W Driver')).trim();
                         const master = BRANCH_PRICE_MASTER[dcCode];
                         const pieces = parseNumber(
-                            dailyRow.rawCost ?? dailyRow.conDel ?? dailyRow.con_del ?? dailyRow.pieces ?? dailyRow.del ?? dailyRow.cost,
+                            pickField(dailyRow, ['rawCost', 'conDel', 'Con DEL', 'con_del', 'pieces', 'Pieces', 'del', 'cost'], 0),
                             0
                         );
                         const rate = resolveEmployeeRate(position, dcCode, matchedEmp.salary);
                         ensureBranchConfig(dcCode);
                         return {
-                            date: formatCleanDate(dailyRow.date),
+                            date: formatCleanDate(pickField(dailyRow, ['date', 'Date'], '')),
                             code: code,
-                            name: String(dailyRow.name || matchedEmp.name || 'ไม่ระบุชื่อ').trim(),
-                            region: String(dailyRow.region || dailyRow.Region || matchedEmp.region || dailyRow.hr || dailyRow.HR || (master ? master.region : 'ไม่ระบุ Region')).trim() || 'ไม่ระบุ Region',
+                            name: String(pickField(dailyRow, ['name', 'Name'], matchedEmp.name || 'ไม่ระบุชื่อ')).trim(),
+                            region: String(pickField(dailyRow, ['region', 'Region', 'hr', 'HR'], matchedEmp.region || (master ? master.region : 'ไม่ระบุ Region'))).trim() || 'ไม่ระบุ Region',
                             position: position,
                             dc: dcCode,
                             rawCost: pieces,
