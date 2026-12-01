@@ -102,6 +102,10 @@
       gap: 10px;
       margin-bottom: 14px;
     }
+    .filters input {
+      flex: 1 1 220px;
+      min-width: 180px;
+    }
     input, select, button {
       padding: 9px 12px;
       border-radius: 8px;
@@ -137,6 +141,7 @@
       font-weight: 600;
     }
     .muted { color: var(--muted); font-size: 13px; }
+    .error-text { color: #dc2626; font-size: 13px; font-weight: 600; }
     .hidden { display: none; }
     @media (max-width: 768px) {
       body { flex-direction: column; }
@@ -162,7 +167,7 @@
         <h2 style="margin:0;">ซิงค์ข้อมูลจาก Google Sheets (รายวัน / Con DEL)</h2>
         <div class="muted">อ้างอิงเรทเบื้องต้น: Biker = 8 บาท, 4W Driver = 12/13 บาทตามสาขา (หรือใช้ค่าเรทจากชีต)</div>
       </div>
-      <div id="lastUpdated" class="muted">อัปเดตล่าสุด: ยังไม่ได้ซิงค์</div>
+      <div id="lastUpdated" class="muted">อัปเดตล่าสุด: กำลังโหลด...</div>
     </div>
 
     <div class="stats">
@@ -176,12 +181,12 @@
     <section id="tab-daily" class="card">
       <div class="card-header">
         <strong>รายการวิ่งงานรายวัน (DailyData)</strong>
-        <span id="statusBadge" class="muted">พร้อมใช้งาน</span>
+        <span id="statusBadge" class="muted">กำลังซิงค์ข้อมูล...</span>
       </div>
 
       <div class="filters">
-        <input id="dateFilter" type="text" placeholder="กรองวันที่ เช่น 27/11/26 หรือ 28/11/26 (เว้นว่าง = ทั้งหมด)" style="min-width:260px;" />
-        <input id="searchFilter" type="text" placeholder="ค้นหา รหัส / ชื่อ / โซน / ประเภท / DC" style="min-width:240px;" />
+        <input id="dateFilter" type="text" placeholder="กรองวันที่ เช่น 27/11/26 หรือ 28/11/26 (เว้นว่าง = ทั้งหมด)" />
+        <input id="searchFilter" type="text" placeholder="ค้นหา รหัส / ชื่อ / โซน / ประเภทงาน / DC" />
         <button id="clearFilterBtn" class="secondary" type="button">ล้างตัวกรอง</button>
       </div>
 
@@ -203,7 +208,7 @@
             </tr>
           </thead>
           <tbody id="dailyTableBody">
-            <tr><td colspan="11" class="muted" style="text-align:center;">กด "ซิงค์ข้อมูลทั้งหมด" เพื่อดึงข้อมูลจาก Google Sheets</td></tr>
+            <tr><td colspan="11" class="muted" style="text-align:center;">กำลังดึงข้อมูลจาก Google Sheets...</td></tr>
           </tbody>
         </table>
       </div>
@@ -226,7 +231,7 @@
             </tr>
           </thead>
           <tbody id="empTableBody">
-            <tr><td colspan="6" class="muted" style="text-align:center;">ยังไม่มีข้อมูลพนักงาน</td></tr>
+            <tr><td colspan="6" class="muted" style="text-align:center;">กำลังดึงข้อมูลพนักงาน...</td></tr>
           </tbody>
         </table>
       </div>
@@ -234,7 +239,6 @@
   </main>
 
   <script>
-    // อัปเดตลิงก์ Google Apps Script Web App ตัวใหม่เรียบร้อยแล้ว
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxWFg2_eUegOJpYkF7KlN0VtsPUso26mmtqpcSFstUBhMGvgo3KnysU41NKY9LIPrwEHA/exec";
 
     let employeesData = [];
@@ -252,7 +256,6 @@
     const dailyTableBodyEl = document.getElementById("dailyTableBody");
     const empTableBodyEl = document.getElementById("empTableBody");
 
-    // สลับแท็บเมนู
     document.querySelectorAll(".nav-btn[data-tab]").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".nav-btn[data-tab]").forEach(b => b.classList.remove("active"));
@@ -314,12 +317,17 @@
     }
 
     async function syncAllData() {
+      statusBadgeEl.className = "muted";
       statusBadgeEl.textContent = "กำลังซิงค์ข้อมูล...";
       try {
         const url = `${GAS_WEB_APP_URL}?type=all&t=${Date.now()}`;
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+
+        if (data && data.error) {
+          throw new Error(data.error);
+        }
 
         const rawEmployees = Array.isArray(data) ? [] : (data.employees || []);
         const rawDaily = Array.isArray(data)
@@ -336,19 +344,18 @@
         renderEmployeesTable(employeesData);
         renderFilteredDailyTable();
 
-        if (employeesData.length > 0 && dailyData.length === 0) {
-          statusBadgeEl.textContent = "ดึงรายชื่อพนักงานได้แล้ว แต่ไม่พบข้อมูลรายวัน (DailyData)";
-          alert("ดึงรายชื่อพนักงานได้แล้ว แต่ไม่พบข้อมูลรายวัน (DailyData)");
-        } else if (dailyData.length === 0) {
-          statusBadgeEl.textContent = "ไม่พบข้อมูลในชีต";
-          alert("ไม่พบข้อมูลรายวัน (DailyData) จาก Google Sheets");
+        if (dailyData.length === 0) {
+          statusBadgeEl.className = "error-text";
+          statusBadgeEl.textContent = `ดึงพนักงานได้ ${employeesData.length} คน แต่ DailyData เป็น 0 รายการ`;
         } else {
+          statusBadgeEl.className = "muted";
           statusBadgeEl.textContent = `ซิงค์สำเร็จ (${dailyData.length.toLocaleString()} รายการ)`;
         }
       } catch (err) {
-        console.error(err);
+        console.error("Sync error:", err);
+        statusBadgeEl.className = "error-text";
         statusBadgeEl.textContent = `ซิงค์ไม่สำเร็จ: ${err.message}`;
-        alert(`เกิดข้อผิดพลาดในการซิงค์ข้อมูล: ${err.message}`);
+        dailyTableBodyEl.innerHTML = `<tr><td colspan="11" class="error-text" style="text-align:center;">โหลดข้อมูลไม่สำเร็จ: ${escapeHtml(err.message)}</td></tr>`;
       }
     }
 
@@ -370,7 +377,7 @@
       totalAmountEl.textContent = sumAmt.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
       if (filtered.length === 0) {
-        dailyTableBodyEl.innerHTML = `<tr><td colspan="11" class="muted" style="text-align:center;">ไม่พบข้อมูลรายการรายวันตามเงื่อนไขที่เลือก</td></tr>`;
+        dailyTableBodyEl.innerHTML = `<tr><td colspan="11" class="muted" style="text-align:center;">ไม่พบข้อมูลรายการรายวัน</td></tr>`;
         return;
       }
 
@@ -455,6 +462,9 @@
     });
     dateFilterEl.addEventListener("input", renderFilteredDailyTable);
     searchFilterEl.addEventListener("input", renderFilteredDailyTable);
+
+    // โหลดข้อมูลอัตโนมัติเมื่อเปิดหน้าเว็บ
+    syncAllData();
   </script>
 </body>
 </html>
