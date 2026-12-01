@@ -499,7 +499,7 @@
 
     <script>
         let lastUpdatedTime = "-";
-        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzjKqaXutcBuNm11SYvQx4R7NE1la2nzsgaViTsYSQZDVgDWxp9oeBtukxUQ63MA8CApQ/exec";
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxEVKXdMLbvWACAX1An7S0h7rwIQjaNcmUEDvWdrVk7DW6cQ-kOgJKI3u1Pkd3U_8gF9Q/exec";
 
         const BRANCH_PRICE_MASTER = {
             "HK2": { region: "BKKC1", rate2W: 8, rate4W: 13 },
@@ -598,15 +598,11 @@
         let branchConfig = {};
         let isSyncing = false;
 
-        // ตรวจสอบว่าเป็น Biker / 2W หรือไม่
         function isBikerPosition(positionText) {
             const pos = String(positionText || '').toLowerCase().trim();
             return pos.includes('biker') || pos.includes('2w') || pos.includes('bike') || pos.includes('มอเตอร์ไซค์') || pos.includes('จักรยานยนต์');
         }
 
-        // คำนวณเรทที่ถูกต้องของพนักงานแต่ละคน/แต่ละแถว
-        // - ถ้าเป็น Biker / 2W -> บังคับใช้เรท 2W (8 บาท) เสมอ
-        // - ถ้าเป็น 4W -> ใช้เรทจากชีตพนักงานถ้ามีระบุไว้ หรือใช้เรท 4W ของสาขานั้น (12 หรือ 13)
         function resolveEmployeeRate(position, dcCode, explicitSalary) {
             const master = BRANCH_PRICE_MASTER[String(dcCode || '').trim()];
             if (isBikerPosition(position)) {
@@ -710,6 +706,18 @@
             return Number(totalPieces || 0) / Number(totalWorkDays);
         }
 
+        function extractArrayPayload(payload, preferredKeys = []) {
+            if (Array.isArray(payload)) return payload;
+            if (payload && typeof payload === 'object') {
+                if (payload.error) throw new Error(String(payload.error));
+                for (const key of preferredKeys) {
+                    if (Array.isArray(payload[key])) return payload[key];
+                }
+                if (Array.isArray(payload.data)) return payload.data;
+            }
+            return [];
+        }
+
         function fetchViaJsonp(url, timeoutMs = 12000) {
             return new Promise((resolve, reject) => {
                 const cbName = 'hetaiJsonp_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
@@ -767,7 +775,7 @@
                     fetchWithFallback(`${WEB_APP_URL}?type=daily&t=${Date.now()}`)
                 ]);
 
-                const empArray = Array.isArray(empResRaw) ? empResRaw : (Array.isArray(empResRaw?.data) ? empResRaw.data : []);
+                const empArray = extractArrayPayload(empResRaw, ['employees', 'emp', 'Employees']);
                 if (empArray.length > 0) {
                     employees = empArray.map(empRow => {
                         const dc = String(empRow.dc || empRow.station || empRow.DC || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี';
@@ -788,7 +796,7 @@
                     }).filter(emp => emp.code !== '');
                 }
 
-                const dailyArray = Array.isArray(dailyResRaw) ? dailyResRaw : (Array.isArray(dailyResRaw?.data) ? dailyResRaw.data : []);
+                const dailyArray = extractArrayPayload(dailyResRaw, ['daily', 'dailyData', 'DailyData']);
                 if (dailyArray.length > 0) {
                     spreadsheetData = dailyArray.map(dailyRow => {
                         const code = String(dailyRow.code || dailyRow.kid || '').trim();
