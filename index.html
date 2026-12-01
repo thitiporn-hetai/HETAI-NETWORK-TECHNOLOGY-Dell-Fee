@@ -52,7 +52,7 @@
         </div>
         <div class="flex items-center space-x-3 text-xs">
             <span id="sync-status-badge" class="bg-green-500/20 text-green-400 border border-green-500/30 px-2.5 py-1 rounded-full font-medium hidden sm:inline-block">
-                <i class="fa-solid fa-circle text-[6px] mr-1.5"></i> พร้อมเชื่อมต่อ Google Sheets
+                <i class="fa-solid fa-circle text-[6px] mr-1.5"></i> พร้อมใช้งาน
             </span>
             <span id="global-last-updated" class="font-mono text-slate-400 hidden md:inline-block">อัปเดตล่าสุด: -</span>
         </div>
@@ -129,13 +129,13 @@
             <div id="tab-dashboard" class="space-y-6">
                 <div class="no-print bg-white border border-gray-200 rounded-lg px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div class="flex items-center gap-2">
-                        <span class="font-bold text-slate-700"><i class="fa-solid fa-location-dot text-cyan-600 mr-1"></i> กรองตามสถานี (DC):</span>
-                        <select id="filter-dashboard-dc" onchange="renderDashboardSummaries()" class="bg-gray-50 border border-gray-300 rounded px-3 py-1.5 text-slate-900 font-mono font-bold focus:outline-none focus:border-blue-500">
-                            <option value="ALL">ทุกสถานี</option>
+                        <span class="font-bold text-slate-700"><i class="fa-solid fa-map-location-dot text-amber-600 mr-1"></i> กรองตาม Region:</span>
+                        <select id="filter-dashboard-region" onchange="renderDashboardSummaries()" class="bg-gray-50 border border-gray-300 rounded px-3 py-1.5 text-slate-900 font-mono font-bold focus:outline-none focus:border-amber-500">
+                            <option value="ALL">ทุก Region</option>
                         </select>
                     </div>
-                    <button onclick="document.getElementById('filter-dashboard-dc').value='ALL'; renderDashboardSummaries();" class="px-3 py-1.5 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium">
-                        <i class="fa-solid fa-rotate-right mr-1"></i> แสดงทุกสถานี
+                    <button onclick="document.getElementById('filter-dashboard-region').value='ALL'; renderDashboardSummaries();" class="px-3 py-1.5 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium">
+                        <i class="fa-solid fa-rotate-right mr-1"></i> แสดงทุก Region
                     </button>
                 </div>
 
@@ -598,15 +598,11 @@
         let branchConfig = {};
         let isSyncing = false;
 
-        // ตรวจสอบว่าเป็น Biker / 2W หรือไม่
         function isBikerPosition(positionText) {
             const pos = String(positionText || '').toLowerCase().trim();
             return pos.includes('biker') || pos.includes('2w') || pos.includes('bike') || pos.includes('มอเตอร์ไซค์') || pos.includes('จักรยานยนต์');
         }
 
-        // คำนวณเรทที่ถูกต้องของพนักงานแต่ละคน/แต่ละแถว
-        // - ถ้าเป็น Biker / 2W -> บังคับใช้เรท 2W (8 บาท) เสมอ
-        // - ถ้าเป็น 4W -> ใช้เรทจากชีตพนักงานถ้ามีระบุไว้ หรือใช้เรท 4W ของสาขานั้น (12 หรือ 13)
         function resolveEmployeeRate(position, dcCode, explicitSalary) {
             const master = BRANCH_PRICE_MASTER[String(dcCode || '').trim()];
             if (isBikerPosition(position)) {
@@ -818,7 +814,7 @@
                 document.getElementById('count-emp').innerText = employees.length.toLocaleString();
                 document.getElementById('count-daily').innerText = spreadsheetData.length.toLocaleString();
 
-                populateDCFilter();
+                populateDashboardRegionFilter();
                 populateQuotationRegionFilter();
                 renderEmployeeDirectory();
                 renderDailyRawTable();
@@ -847,6 +843,12 @@
             }
         }
 
+        function getRowRegion(row) {
+            const empInfo = employees.find(emp => emp.code === row.code) || {};
+            const master = BRANCH_PRICE_MASTER[row.dc || empInfo.dc];
+            return String(row.region || empInfo.region || (master ? master.region : 'ไม่ระบุ Region')).trim() || 'ไม่ระบุ Region';
+        }
+
         function getRowRate(row) {
             const empInfo = employees.find(emp => emp.code === row.code) || {};
             const pos = row.position || empInfo.position || '4W Driver';
@@ -854,20 +856,18 @@
             return resolveEmployeeRate(pos, dc, empInfo.salary);
         }
 
-        function populateDCFilter() {
-            const select = document.getElementById('filter-dashboard-dc');
+        function populateDashboardRegionFilter() {
+            const select = document.getElementById('filter-dashboard-region');
             if (!select) return;
             const currentVal = select.value || 'ALL';
-            const dcSet = new Set();
+            const regSet = new Set();
 
             spreadsheetData.forEach(row => {
-                const empInfo = employees.find(emp => emp.code === row.code) || {};
-                const dcName = String(row.dc || empInfo.dc || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี';
-                dcSet.add(dcName);
+                regSet.add(getRowRegion(row));
             });
 
-            const sortedDCs = [...dcSet].sort();
-            select.innerHTML = `<option value="ALL">ทุกสถานี</option>` + sortedDCs.map(dc => `<option value="${dc}">${dc}</option>`).join('');
+            const sortedRegs = [...regSet].sort();
+            select.innerHTML = `<option value="ALL">ทุก Region</option>` + sortedRegs.map(r => `<option value="${r}">${r}</option>`).join('');
             if ([...select.options].some(opt => opt.value === currentVal)) select.value = currentVal;
         }
 
@@ -878,9 +878,7 @@
             const regSet = new Set();
 
             spreadsheetData.forEach(row => {
-                const master = BRANCH_PRICE_MASTER[row.dc];
-                const regName = String(row.region || (master ? master.region : 'ไม่ระบุ Region')).trim() || 'ไม่ระบุ Region';
-                regSet.add(regName);
+                regSet.add(getRowRegion(row));
             });
 
             const sortedRegs = [...regSet].sort();
@@ -889,20 +887,15 @@
         }
 
         function getFilteredDailyForDashboard() {
-            const selectedDC = document.getElementById('filter-dashboard-dc')?.value || 'ALL';
-            if (selectedDC === 'ALL') return spreadsheetData;
-            return spreadsheetData.filter(row => {
-                const empInfo = employees.find(emp => emp.code === row.code) || {};
-                const dcName = String(row.dc || empInfo.dc || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี';
-                return dcName === selectedDC;
-            });
+            const selectedRegion = document.getElementById('filter-dashboard-region')?.value || 'ALL';
+            if (selectedRegion === 'ALL') return spreadsheetData;
+            return spreadsheetData.filter(row => getRowRegion(row) === selectedRegion);
         }
 
         function getRegionSummaryData(dataRows = getFilteredDailyForDashboard()) {
             const regionMap = {};
             dataRows.forEach(row => {
-                const empInfo = employees.find(emp => emp.code === row.code) || {};
-                const regionName = String(row.region || empInfo.region || 'ไม่ระบุ Region').trim() || 'ไม่ระบุ Region';
+                const regionName = getRowRegion(row);
                 const rate = getRowRate(row);
                 const cost = calculateFinalCost(row.rawCost, rate);
 
@@ -1377,7 +1370,7 @@
                     const dc = row.dc || empInfo.dc || 'ไม่ระบุสถานี';
                     map[code] = {
                         code, name: row.name || empInfo.name,
-                        region: row.region || empInfo.region || 'ไม่ระบุ Region',
+                        region: getRowRegion(row),
                         position: pos,
                         dc: dc,
                         bank: empInfo.bank || '-', accNo: empInfo.accNo || '-',
@@ -1469,8 +1462,7 @@
             spreadsheetData.forEach(row => {
                 const empInfo = employees.find(emp => emp.code === row.code) || {};
                 const dcName = String(row.dc || empInfo.dc || 'ไม่ระบุสถานี').trim() || 'ไม่ระบุสถานี';
-                const master = BRANCH_PRICE_MASTER[dcName];
-                const regName = String(row.region || empInfo.region || (master ? master.region : 'ไม่ระบุ Region')).trim() || 'ไม่ระบุ Region';
+                const regName = getRowRegion(row);
 
                 if (!dcMap[dcName]) {
                     dcMap[dcName] = { dc: dcName, region: regName, empCodes: new Set(), days: 0, pieces: 0 };
