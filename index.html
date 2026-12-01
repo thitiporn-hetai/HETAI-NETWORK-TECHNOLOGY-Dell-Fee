@@ -69,8 +69,8 @@
       margin-bottom: 16px;
     }
     .stats {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 12px;
       margin-bottom: 16px;
     }
@@ -79,7 +79,12 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 12px 16px;
-      font-size: 14px;
+      font-size: 13px;
+    }
+    .stat-box strong {
+      display: block;
+      font-size: 18px;
+      margin-top: 4px;
     }
     .card {
       background: var(--card);
@@ -157,6 +162,7 @@
   <aside class="sidebar">
     <div class="brand">Hetai Network<br><span class="muted">Del Fee Sync System</span></div>
     <button class="nav-btn active" data-tab="matrix">รายงานผลงานรายวัน (Matrix)</button>
+    <button class="nav-btn" data-tab="dcSummary">สรุปยอดตามสถานี (DC)</button>
     <button class="nav-btn" data-tab="employees">รายชื่อพนักงาน (Employees)</button>
     <div style="margin-top:auto; display:flex; flex-direction:column; gap:8px;">
       <button id="syncAllBtn" class="primary" type="button">ซิงค์ข้อมูลทั้งหมด</button>
@@ -167,18 +173,20 @@
   <main class="main">
     <div class="topbar">
       <div>
-        <h2 style="margin:0;">รายงานผลงานวิ่งงานรายวัน (Matrix View by Date)</h2>
-        <div class="muted">คำนวณจาก Con DEL และ PPU ในชีต DailyData (สำรองเรท: Biker = 8 บาท, 4W Driver = 13 บาท)</div>
+        <h2 style="margin:0;">รายงานผลงานวิ่งงานรายวันและสรุปยอดเงิน</h2>
+        <div class="muted">คำนวณจาก Con DEL / PPU / Total Cost ในชีต DailyData (สำรองเรท: Biker = 8 บาท, 4W Driver = 13 บาท)</div>
       </div>
       <div id="lastUpdated" class="muted">อัปเดตล่าสุด: กำลังโหลด...</div>
     </div>
 
     <div class="stats">
-      <div class="stat-box">พนักงานในระบบ: <strong id="empCount">0</strong></div>
-      <div class="stat-box">รายการรายวันทั้งหมด: <strong id="dailyTotalCount">0</strong></div>
-      <div class="stat-box">รายการที่แสดง: <strong id="filteredCount">0</strong></div>
-      <div class="stat-box">TOTAL POD: <strong id="totalPodStat">0</strong></div>
-      <div class="stat-box">TOTAL COST: <strong id="totalCostStat">0</strong> บาท</div>
+      <div class="stat-box">พนักงานในระบบ<strong id="empCount">0</strong></div>
+      <div class="stat-box">รายการรายวันทั้งหมด<strong id="dailyTotalCount">0</strong></div>
+      <div class="stat-box">TOTAL POD (Con DEL)<strong id="totalPodStat">0</strong></div>
+      <div class="stat-box">TOTAL PUP (Con PUP)<strong id="totalPupStat">0</strong></div>
+      <div class="stat-box">TOTAL COST<strong id="totalCostStat">0.00</strong></div>
+      <div class="stat-box">TOTAL TAX 1%<strong id="totalTaxStat">0.00</strong></div>
+      <div class="stat-box">NET PAID<strong id="netPaidStat">0.00</strong></div>
     </div>
 
     <section id="tab-matrix" class="card">
@@ -211,6 +219,8 @@
               <th rowspan="2">วันทำงาน</th>
               <th rowspan="2">TOTAL POD</th>
               <th rowspan="2">TOTAL COST</th>
+              <th rowspan="2">TAX 1%</th>
+              <th rowspan="2">NET PAID</th>
             </tr>
             <tr>
               <th>ชิ้น</th><th>Cost</th>
@@ -223,7 +233,31 @@
             </tr>
           </thead>
           <tbody id="matrixTableBody">
-            <tr><td colspan="22" class="muted center">กำลังดึงข้อมูลจาก Google Sheets...</td></tr>
+            <tr><td colspan="24" class="muted center">กำลังดึงข้อมูลจาก Google Sheets...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-dcSummary" class="card hidden">
+      <div class="card-header">
+        <strong>สรุปยอดตามสถานี (DC)</strong>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ลำดับ</th>
+              <th>สถานี (DC)</th>
+              <th>จำนวนคน</th>
+              <th>TOTAL POD</th>
+              <th>TOTAL COST</th>
+              <th>TAX 1%</th>
+              <th>NET PAID</th>
+            </tr>
+          </thead>
+          <tbody id="dcSummaryBody">
+            <tr><td colspan="7" class="muted center">ยังไม่มีข้อมูลสรุปตามสถานี</td></tr>
           </tbody>
         </table>
       </div>
@@ -272,13 +306,16 @@
 
     const empCountEl = document.getElementById("empCount");
     const dailyTotalCountEl = document.getElementById("dailyTotalCount");
-    const filteredCountEl = document.getElementById("filteredCount");
     const totalPodStatEl = document.getElementById("totalPodStat");
+    const totalPupStatEl = document.getElementById("totalPupStat");
     const totalCostStatEl = document.getElementById("totalCostStat");
+    const totalTaxStatEl = document.getElementById("totalTaxStat");
+    const netPaidStatEl = document.getElementById("netPaidStat");
     const lastUpdatedEl = document.getElementById("lastUpdated");
     const statusBadgeEl = document.getElementById("statusBadge");
     const searchFilterEl = document.getElementById("searchFilter");
     const matrixTableBodyEl = document.getElementById("matrixTableBody");
+    const dcSummaryBodyEl = document.getElementById("dcSummaryBody");
     const empTableBodyEl = document.getElementById("empTableBody");
 
     document.querySelectorAll(".nav-btn[data-tab]").forEach(btn => {
@@ -287,6 +324,7 @@
         btn.classList.add("active");
         const tab = btn.dataset.tab;
         document.getElementById("tab-matrix").classList.toggle("hidden", tab !== "matrix");
+        document.getElementById("tab-dcSummary").classList.toggle("hidden", tab !== "dcSummary");
         document.getElementById("tab-employees").classList.toggle("hidden", tab !== "employees");
       });
     });
@@ -295,6 +333,10 @@
       if (v === undefined || v === null || v === "") return 0;
       const n = Number(String(v).replace(/,/g, "").trim());
       return Number.isNaN(n) ? 0 : n;
+    }
+
+    function fmtMoney(n) {
+      return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     function normalizeDateStr(rawDate) {
@@ -312,36 +354,40 @@
     }
 
     function getDailyQty(row) {
-      return toNum(
-        row["Con DEL"] ??
-        row["con del"] ??
-        row.con_del ??
-        row.qty ??
-        row.col_3
-      );
+      return toNum(row["Con DEL"] ?? row["con del"] ?? row.con_del ?? row.qty ?? row.col_3);
     }
 
-    function getDailyRate(row) {
+    function getDailyPup(row) {
+      return toNum(row["Con PUP"] ?? row["con pup"] ?? row.con_pup ?? row.pup ?? row.col_2);
+    }
+
+    function getDailyCost(row, qty) {
+      const sheetCost = toNum(row["Total Cost"] ?? row["total cost"] ?? row.total_cost ?? row.col_15);
+      if (sheetCost > 0) return sheetCost;
+
       const ppu = toNum(row["PPU"] ?? row["ppu"] ?? row.fee ?? row.col_14);
-      if (ppu > 0) return ppu;
+      if (ppu > 0) return qty * ppu;
 
       const pos = String(row["Position"] ?? row["position"] ?? row.col_7 ?? "").toLowerCase();
-      if (pos.includes("biker")) return 8;
-      if (pos.includes("4w")) return 13;
+      if (pos.includes("biker")) return qty * 8;
+      if (pos.includes("4w")) return qty * 13;
       return 0;
     }
 
     function buildMatrixRows(employees, dailyRows) {
       const grouped = new Map();
+      let totalPupAll = 0;
 
       dailyRows.forEach(r => {
         const kid = String(r["KID"] ?? r["kid"] ?? r.col_1 ?? "").trim();
         const dateStr = normalizeDateStr(r["Date"] ?? r["date"] ?? r.col_0 ?? "");
+        const pup = getDailyPup(r);
+        totalPupAll += pup;
+
         if (!kid || !dateStr) return;
 
         const qty = getDailyQty(r);
-        const rate = getDailyRate(r);
-        const cost = qty * rate;
+        const cost = getDailyCost(r, qty);
 
         if (!grouped.has(kid)) grouped.set(kid, new Map());
         const dateMap = grouped.get(kid);
@@ -354,7 +400,7 @@
         });
       });
 
-      return employees.map((emp, idx) => {
+      const rows = employees.map((emp, idx) => {
         const kid = String(emp["KID"] ?? emp["kid"] ?? emp["รหัสพนักงาน"] ?? "").trim();
         const name = String(emp["Name"] ?? emp["name"] ?? emp["ชื่อ-นามสกุล"] ?? "").trim();
         const position = String(emp["Position"] ?? emp["position"] ?? emp["ตำแหน่ง"] ?? "").trim();
@@ -376,11 +422,14 @@
           return {
             date: d,
             qtyText: entry.qty.toLocaleString(),
-            costText: entry.cost.toLocaleString(),
+            costText: fmtMoney(entry.cost),
             qty: entry.qty,
             cost: entry.cost
           };
         });
+
+        const tax1 = totalCost * 0.01;
+        const netPaid = totalCost - tax1;
 
         return {
           no: idx + 1,
@@ -391,9 +440,47 @@
           cells,
           workDays,
           totalPod,
-          totalCost
+          totalCost,
+          tax1,
+          netPaid
         };
       });
+
+      return { rows, totalPupAll };
+    }
+
+    function renderDcSummary(rows) {
+      const map = new Map();
+      rows.forEach(r => {
+        const key = r.dc || "ไม่ระบุสถานี";
+        if (!map.has(key)) {
+          map.set(key, { dc: key, people: 0, pod: 0, cost: 0, tax1: 0, netPaid: 0 });
+        }
+        const g = map.get(key);
+        g.people += 1;
+        g.pod += r.totalPod;
+        g.cost += r.totalCost;
+        g.tax1 += r.tax1;
+        g.netPaid += r.netPaid;
+      });
+
+      const list = Array.from(map.values()).sort((a, b) => b.cost - a.cost);
+      if (!list.length) {
+        dcSummaryBodyEl.innerHTML = `<tr><td colspan="7" class="muted center">ยังไม่มีข้อมูลสรุปตามสถานี</td></tr>`;
+        return;
+      }
+
+      dcSummaryBodyEl.innerHTML = list.map((g, i) => `
+        <tr>
+          <td class="center">${i + 1}</td>
+          <td class="center">${escapeHtml(g.dc)}</td>
+          <td class="num">${g.people.toLocaleString()}</td>
+          <td class="num">${g.pod.toLocaleString()}</td>
+          <td class="num">${fmtMoney(g.cost)}</td>
+          <td class="num">${fmtMoney(g.tax1)}</td>
+          <td class="num"><strong>${fmtMoney(g.netPaid)}</strong></td>
+        </tr>
+      `).join("");
     }
 
     async function syncAllData() {
@@ -405,21 +492,21 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
 
-        if (data && data.error) {
-          throw new Error(data.error);
-        }
+        if (data && data.error) throw new Error(data.error);
 
         employeesData = Array.isArray(data) ? [] : (data.employees || []);
-        dailyRawData = Array.isArray(data)
-          ? data
-          : (data.daily || data.dailyData || []);
+        dailyRawData = Array.isArray(data) ? data : (data.daily || data.dailyData || []);
 
         empCountEl.textContent = employeesData.length.toLocaleString();
         dailyTotalCountEl.textContent = dailyRawData.length.toLocaleString();
         lastUpdatedEl.textContent = `อัปเดตล่าสุด: ${new Date().toLocaleString("th-TH")}`;
 
-        matrixRowsCache = buildMatrixRows(employeesData, dailyRawData);
+        const built = buildMatrixRows(employeesData, dailyRawData);
+        matrixRowsCache = built.rows;
+        totalPupStatEl.textContent = built.totalPupAll.toLocaleString();
+
         renderEmployeesTable(employeesData);
+        renderDcSummary(matrixRowsCache);
         renderFilteredMatrixTable();
 
         statusBadgeEl.className = "muted";
@@ -428,7 +515,7 @@
         console.error("Sync error:", err);
         statusBadgeEl.className = "error-text";
         statusBadgeEl.textContent = `ซิงค์ไม่สำเร็จ: ${err.message}`;
-        matrixTableBodyEl.innerHTML = `<tr><td colspan="22" class="error-text center">โหลดข้อมูลไม่สำเร็จ: ${escapeHtml(err.message)}</td></tr>`;
+        matrixTableBodyEl.innerHTML = `<tr><td colspan="24" class="error-text center">โหลดข้อมูลไม่สำเร็จ: ${escapeHtml(err.message)}</td></tr>`;
       }
     }
 
@@ -440,14 +527,18 @@
         return hay.includes(q);
       });
 
-      filteredCountEl.textContent = filtered.length.toLocaleString();
       const sumPod = filtered.reduce((acc, r) => acc + r.totalPod, 0);
       const sumCost = filtered.reduce((acc, r) => acc + r.totalCost, 0);
+      const sumTax = filtered.reduce((acc, r) => acc + r.tax1, 0);
+      const sumNet = filtered.reduce((acc, r) => acc + r.netPaid, 0);
+
       totalPodStatEl.textContent = sumPod.toLocaleString();
-      totalCostStatEl.textContent = sumCost.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      totalCostStatEl.textContent = fmtMoney(sumCost);
+      totalTaxStatEl.textContent = fmtMoney(sumTax);
+      netPaidStatEl.textContent = fmtMoney(sumNet);
 
       if (!filtered.length) {
-        matrixTableBodyEl.innerHTML = `<tr><td colspan="22" class="muted center">ไม่พบข้อมูลพนักงานตามเงื่อนไขที่ค้นหา</td></tr>`;
+        matrixTableBodyEl.innerHTML = `<tr><td colspan="24" class="muted center">ไม่พบข้อมูลพนักงานตามเงื่อนไขที่ค้นหา</td></tr>`;
         return;
       }
 
@@ -466,7 +557,9 @@
             ${dateColsHtml}
             <td class="num">${r.workDays.toLocaleString()}</td>
             <td class="num"><strong>${r.totalPod.toLocaleString()}</strong></td>
-            <td class="num"><strong>${r.totalCost.toLocaleString()}</strong></td>
+            <td class="num"><strong>${fmtMoney(r.totalCost)}</strong></td>
+            <td class="num">${fmtMoney(r.tax1)}</td>
+            <td class="num"><strong>${fmtMoney(r.netPaid)}</strong></td>
           </tr>
         `;
       }).join("");
@@ -481,7 +574,7 @@
         const kid = emp["KID"] ?? emp["kid"] ?? emp["รหัสพนักงาน"] ?? "";
         const name = emp["Name"] ?? emp["name"] ?? emp["ชื่อ-นามสกุล"] ?? "";
         const pos = emp["Position"] ?? emp["position"] ?? emp["ตำแหน่ง"] ?? "";
-        const area = emp["DC"] ?? emp["dc"] ?? emp["Region"] ?? emp["region"] ?? "";
+        const area = emp["DC"] ?? emp["dc"] ?? emp["สถานี"] ?? emp["Region"] ?? "";
         const hr = emp["HR"] ?? emp["hr"] ?? "";
         return `
           <tr>
@@ -510,7 +603,7 @@
         return;
       }
       const dateHeaders = MATRIX_DATES.flatMap(d => [`${d} (ชิ้น)`, `${d} (Cost)`]);
-      const headers = ["ลำดับ", "รหัสพนักงาน", "ชื่อ-นามสกุล", "ประเภทคนขับ", "สถานี (DC)", ...dateHeaders, "วันทำงาน", "TOTAL POD", "TOTAL COST"];
+      const headers = ["ลำดับ", "รหัสพนักงาน", "ชื่อ-นามสกุล", "ประเภทคนขับ", "สถานี (DC)", ...dateHeaders, "วันทำงาน", "TOTAL POD", "TOTAL COST", "TAX 1%", "NET PAID"];
 
       const lines = [
         headers.join(","),
@@ -525,7 +618,9 @@
             ...cellVals,
             r.workDays,
             r.totalPod,
-            r.totalCost
+            r.totalCost.toFixed(2),
+            r.tax1.toFixed(2),
+            r.netPaid.toFixed(2)
           ].join(",");
         })
       ];
