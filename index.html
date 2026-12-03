@@ -131,20 +131,27 @@
                     <div class="flex items-center gap-2">
                         <div id="sync-message" class="text-slate-500 font-medium">กำลังรอโหลดข้อมูล...</div>
                         <button onclick="toggleUrlConfig()" class="px-2 py-1 bg-gray-100 hover:bg-gray-200 text-slate-700 rounded border border-gray-300 text-[11px] font-medium">
-                            <i class="fa-solid fa-link mr-1"></i> ตั้งค่า URL
+                            <i class="fa-solid fa-link mr-1"></i> ตั้งค่า URL / Sheet
                         </button>
                     </div>
                 </div>
 
-                <!-- กล่องตั้งค่า/ทดสอบ Web App URL -->
-                <div id="url-config-panel" class="hidden pt-2 border-t border-gray-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <input type="text" id="custom-webapp-url" class="flex-1 bg-gray-50 border border-gray-300 rounded px-2.5 py-1.5 text-[11px] font-mono text-slate-800" placeholder="วางลิงก์ https://script.google.com/macros/s/.../exec ที่นี่">
-                    <button onclick="saveAndSyncCustomUrl()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold">
-                        บันทึกและซิงค์
-                    </button>
-                    <a id="test-webapp-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-900 rounded text-[11px] font-bold text-center">
-                        ทดสอบเปิดลิงก์ในแท็บใหม่
-                    </a>
+                <!-- กล่องตั้งค่า Google Sheet URL / Web App URL -->
+                <div id="url-config-panel" class="hidden pt-2 border-t border-gray-200 space-y-2">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <span class="text-[11px] font-bold text-slate-600 w-32 shrink-0">Google Sheet URL:</span>
+                        <input type="text" id="custom-sheet-url" class="flex-1 bg-gray-50 border border-gray-300 rounded px-2.5 py-1.5 text-[11px] font-mono text-slate-800" placeholder="วางลิงก์ https://docs.google.com/spreadsheets/d/.../edit">
+                        <a id="open-sheet-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold text-center">
+                            เปิด Google Sheet
+                        </a>
+                    </div>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <span class="text-[11px] font-bold text-slate-600 w-32 shrink-0">Apps Script (สำรอง):</span>
+                        <input type="text" id="custom-webapp-url" class="flex-1 bg-gray-50 border border-gray-300 rounded px-2.5 py-1.5 text-[11px] font-mono text-slate-800" placeholder="วางลิงก์ https://script.google.com/macros/s/.../exec ที่นี่">
+                        <button onclick="saveAndSyncCustomUrl()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-bold">
+                            บันทึกและซิงค์
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -398,7 +405,7 @@
                             <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
                                 <i class="fa-solid fa-file-invoice-dollar text-cyan-600"></i> รายการค่ารับส่งพนักงาน (SF Intra-City Settlement & Payroll - สรุปรายคน)
                             </h2>
-                            <p class="text-xs text-slate-500 mt-1">รอบการทำงาน: Payroll Week 46 | สรุปรายคน มีเลขที่บัญชี + หัก ณ ที่จ่าย 1% (Biker = 8 บาท, 4W = 12/13 บาท)</p>
+                            <p class="text-xs text-slate-500 mt-1">รอบการทำงาน: Payroll Week 48 | สรุปรายคน มีเลขที่บัญชี + หัก ณ ที่จ่าย 1% (Biker = 8 บาท, 4W = 12/13 บาท)</p>
                         </div>
                         <div class="flex items-center gap-2">
                             <button onclick="exportToExcel()" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded transition shadow-sm flex items-center gap-1.5">
@@ -522,7 +529,10 @@
 
     <script>
         let lastUpdatedTime = "-";
+        const DEFAULT_SHEET_URL = "https://docs.google.com/spreadsheets/d/1pMsejJP1Mr6c0Pk3tEbxd1kOuZSCHrB-mtIcCswoFNU/edit?usp=sharing";
         const DEFAULT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxvo_B5Opq0NU86vQet_e0sia3QQnPvkzii0CvR6xYmJvODnxd345Qgdvy4soLtiPrlSQ/exec";
+
+        let SHEET_URL = localStorage.getItem('hetai_sheet_url') || DEFAULT_SHEET_URL;
         let WEB_APP_URL = localStorage.getItem('hetai_webapp_url') || DEFAULT_WEB_APP_URL;
 
         const BRANCH_PRICE_MASTER = {
@@ -622,34 +632,62 @@
         let branchConfig = {};
         let isSyncing = false;
 
+        function extractSheetId(urlOrId) {
+            const str = String(urlOrId || '').trim();
+            const match = str.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+            if (match) return match[1];
+            if (/^[a-zA-Z0-9-_]{20,}$/.test(str)) return str;
+            return "1pMsejJP1Mr6c0Pk3tEbxd1kOuZSCHrB-mtIcCswoFNU";
+        }
+
         function toggleUrlConfig() {
             const panel = document.getElementById('url-config-panel');
             if (!panel) return;
             panel.classList.toggle('hidden');
-            const input = document.getElementById('custom-webapp-url');
-            const link = document.getElementById('test-webapp-link');
-            if (input) input.value = WEB_APP_URL;
-            if (link) link.href = `${WEB_APP_URL}?type=daily`;
+            const sheetInput = document.getElementById('custom-sheet-url');
+            const webInput = document.getElementById('custom-webapp-url');
+            const openLink = document.getElementById('open-sheet-link');
+            if (sheetInput) sheetInput.value = SHEET_URL;
+            if (webInput) webInput.value = WEB_APP_URL;
+            if (openLink) openLink.href = SHEET_URL;
         }
 
         function saveAndSyncCustomUrl() {
-            const input = document.getElementById('custom-webapp-url');
-            const val = (input?.value || '').trim();
-            if (!val || !val.startsWith('http')) {
-                alert('กรุณากรอก Web App URL ที่ถูกต้อง (ขึ้นต้นด้วย https://script.google.com/...)');
-                return;
+            const sheetVal = (document.getElementById('custom-sheet-url')?.value || '').trim();
+            const webVal = (document.getElementById('custom-webapp-url')?.value || '').trim();
+
+            if (sheetVal) {
+                SHEET_URL = sheetVal;
+                localStorage.setItem('hetai_sheet_url', sheetVal);
+                const openLink = document.getElementById('open-sheet-link');
+                if (openLink) openLink.href = SHEET_URL;
             }
-            WEB_APP_URL = val;
-            localStorage.setItem('hetai_webapp_url', val);
-            const link = document.getElementById('test-webapp-link');
-            if (link) link.href = `${WEB_APP_URL}?type=daily`;
+            if (webVal && webVal.startsWith('http')) {
+                WEB_APP_URL = webVal;
+                localStorage.setItem('hetai_webapp_url', webVal);
+            }
             fetchAllDataFromSheets(true);
         }
 
+        function normalizeKey(k) {
+            return String(k || '').replace(/\s+/g, ' ').trim();
+        }
+
         function pickField(obj, keys, fallback = '') {
+            if (!obj) return fallback;
             for (const k of keys) {
-                if (obj && obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== '') {
+                if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== '') {
                     return obj[k];
+                }
+            }
+            const objEntries = Object.entries(obj);
+            for (const target of keys) {
+                const normTarget = normalizeKey(target).toLowerCase();
+                for (const [rawKey, val] of objEntries) {
+                    const normRaw = normalizeKey(rawKey).toLowerCase();
+                    if ((normRaw === normTarget || normRaw.includes(normTarget)) && val !== undefined && val !== null && String(val).trim() !== '') {
+                        return val;
+                    }
                 }
             }
             return fallback;
@@ -721,7 +759,7 @@
                 badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> ซิงค์มีปัญหา`;
             } else {
                 badge.className = "bg-green-500/20 text-green-400 border border-green-500/30 px-2.5 py-1 rounded-full font-medium hidden sm:inline-block";
-                badge.innerHTML = `<i class="fa-solid fa-circle text-[6px] mr-1.5"></i> พร้อมใช้งาน`;
+                badge.innerHTML = `<i class="fa-solid fa-circle text-[6px] mr-1.5"></i> ซิงค์สำเร็จ`;
             }
         }
 
@@ -735,14 +773,22 @@
         function formatCleanDate(dateStr) {
             if (!dateStr) return 'ไม่ระบุวันที่';
             const raw = String(dateStr).trim();
+            // รองรับรูปแบบ Date(2026,10,23) จาก Google Sheets GViz
+            const gvizDate = raw.match(/^Date\((\d+),(\d+),(\d+)/);
+            if (gvizDate) {
+                const yyyy = gvizDate[1];
+                const mm = String(Number(gvizDate[2]) + 1).padStart(2, '0');
+                const dd = String(Number(gvizDate[3])).padStart(2, '0');
+                return `${dd}/${mm}/${yyyy.slice(-2)}`;
+            }
             if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(raw)) return raw;
             try {
                 const d = new Date(raw);
                 if (!isNaN(d.getTime())) {
                     const dd = String(d.getDate()).padStart(2, '0');
                     const mm = String(d.getMonth() + 1).padStart(2, '0');
-                    const yyyy = d.getFullYear();
-                    return `${dd}/${mm}/${yyyy}`;
+                    const yy = String(d.getFullYear()).slice(-2);
+                    return `${dd}/${mm}/${yy}`;
                 }
             } catch (e) {}
             return raw.split('T')[0].replace('GMT', '').trim() || 'ไม่ระบุวันที่';
@@ -750,6 +796,7 @@
 
         function parseNumber(val, fallback = 0) {
             if (val === null || val === undefined || val === '') return fallback;
+            if (typeof val === 'number') return isNaN(val) ? fallback : val;
             const num = Number(String(val).replace(/,/g, '').replace(/[^\d.-]/g, ''));
             return isNaN(num) ? fallback : num;
         }
@@ -763,7 +810,63 @@
             return Number(totalPieces || 0) / Number(totalWorkDays);
         }
 
-        function fetchViaJsonp(url, timeoutMs = 20000) {
+        // ดึงข้อมูลตรงจาก Google Sheets ผ่าน GViz JSONP (ไม่ติด CORS)
+        function fetchGoogleSheetTab(sheetId, sheetName, timeoutMs = 15000) {
+            return new Promise((resolve, reject) => {
+                const cbName = 'gvizCb_' + sheetName.replace(/[^a-zA-Z0-9]/g, '') + '_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+                const script = document.createElement('script');
+                const encodedSheet = encodeURIComponent(sheetName);
+                const tqx = encodeURIComponent(`out:json;responseHandler:${cbName}`);
+                script.src = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?sheet=${encodedSheet}&headers=1&tqx=${tqx}&t=${Date.now()}`;
+                script.async = true;
+
+                const timer = setTimeout(() => {
+                    cleanup();
+                    reject(new Error(`หมดเวลาดึงชีต ${sheetName}`));
+                }, timeoutMs);
+
+                function cleanup() {
+                    clearTimeout(timer);
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                }
+
+                window[cbName] = function (resp) {
+                    cleanup();
+                    if (!resp || resp.status === 'error' || !resp.table) {
+                        const errMsg = resp?.errors?.[0]?.detailed_message || resp?.errors?.[0]?.message || `ไม่สามารถอ่านชีต ${sheetName} (ตรวจการแชร์ Anyone with the link)`;
+                        reject(new Error(errMsg));
+                        return;
+                    }
+                    const cols = (resp.table.cols || []).map((c, idx) => normalizeKey(c.label || c.id || `col_${idx}`));
+                    const rows = (resp.table.rows || []).map(r => {
+                        const obj = {};
+                        (r.c || []).forEach((cell, i) => {
+                            const key = cols[i] || `col_${i}`;
+                            if (!cell) {
+                                obj[key] = '';
+                            } else if (cell.f !== undefined && cell.f !== null && String(cell.v || '').startsWith('Date(')) {
+                                obj[key] = cell.f;
+                            } else {
+                                obj[key] = cell.v !== undefined && cell.v !== null ? cell.v : (cell.f || '');
+                            }
+                        });
+                        return obj;
+                    });
+                    resolve(rows);
+                };
+
+                script.onerror = function () {
+                    cleanup();
+                    reject(new Error(`เชื่อมต่อชีต ${sheetName} ไม่ได้ (กรุณาเปิดแชร์ Google Sheet เป็น "ทุกคนที่มีลิงก์")`));
+                };
+
+                document.head.appendChild(script);
+            });
+        }
+
+        // สำรอง: ดึงผ่าน Apps Script JSONP
+        function fetchViaJsonp(url, timeoutMs = 15000) {
             return new Promise((resolve, reject) => {
                 const cbName = 'hetaiJsonp_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
                 const script = document.createElement('script');
@@ -773,7 +876,7 @@
 
                 const timer = setTimeout(() => {
                     cleanup();
-                    reject(new Error('หมดเวลาเชื่อมต่อ (Timeout)'));
+                    reject(new Error('หมดเวลาเชื่อมต่อ Apps Script'));
                 }, timeoutMs);
 
                 function cleanup() {
@@ -789,68 +892,68 @@
 
                 script.onerror = function () {
                     cleanup();
-                    reject(new Error('โหลดสคริปต์ไม่ได้ (ตรวจสิทธิ์ Anyone หรือเปิดผ่าน GitHub Pages/นำเข้า Excel)'));
+                    reject(new Error('โหลด Apps Script ไม่สำเร็จ'));
                 };
 
                 document.head.appendChild(script);
             });
         }
 
-        async function fetchWithFallback(url) {
-            try {
-                const res = await fetch(url, { method: 'GET', redirect: 'follow' });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                return await res.json();
-            } catch (fetchErr) {
-                return await fetchViaJsonp(url);
-            }
-        }
-
         function applyLoadedData(empArray, dailyArray) {
             if (empArray.length > 0) {
                 employees = empArray.map(empRow => {
-                    const dc = String(pickField(empRow, ['dc', 'DC', 'station', 'Station'], 'ไม่ระบุสถานี')).trim() || 'ไม่ระบุสถานี';
-                    const position = String(pickField(empRow, ['position', 'Position', 'type', 'Type'], '4W Driver')).trim();
+                    const dc = String(pickField(empRow, ['DC', 'dc', 'Station', 'station'], 'ไม่ระบุสถานี')).trim() || 'ไม่ระบุสถานี';
+                    const position = String(pickField(empRow, ['Position', 'position', 'Type', 'type'], '4W Driver')).trim();
                     const master = BRANCH_PRICE_MASTER[dc];
-                    const rawSalary = pickField(empRow, ['salary', 'Salary', 'rate', 'Rate', 'delFee', 'Del Fee'], '');
+                    const rawSalary = pickField(empRow, ['Del Fee', 'delFee', 'Salary', 'salary', 'Rate', 'rate'], '');
+                    const nameEn = String(pickField(empRow, ['Name', 'name'], '')).trim();
+                    const nameTh = String(pickField(empRow, ['ชื่อ-นามสกุล', 'Rider Name'], '')).trim();
+                    const bank = String(pickField(empRow, ['ธนาคาร', 'Bank', 'bank'], '-')).trim() || '-';
+                    const accNo = String(pickField(empRow, ['เลขที่บัญชี', 'Account', 'accNo', 'AccNo'], '-')).trim() || '-';
+
+                    let status = String(pickField(empRow, ['Status', 'status'], '')).trim();
+                    if (!status) {
+                        status = (nameTh.includes('ทุจริต') || bank === '-' && accNo === '-') ? 'พักงาน/ไม่พบัญชี' : 'ทำงานอยู่';
+                    }
+
                     return {
-                        code: String(pickField(empRow, ['code', 'Code', 'kid', 'KID', 'id', 'ID'], '')).trim(),
-                        name: String(pickField(empRow, ['name', 'Name'], '')).trim(),
+                        code: String(pickField(empRow, ['KID', 'kid', 'Code', 'code', 'ID', 'id'], '')).trim(),
+                        name: nameEn || nameTh || 'ไม่ระบุชื่อ',
                         position: position,
                         dc: dc,
-                        region: String(pickField(empRow, ['region', 'Region', 'hr', 'HR'], master ? master.region : 'ไม่ระบุ Region')).trim() || 'ไม่ระบุ Region',
+                        region: String(pickField(empRow, ['Region', 'region', 'HR', 'hr'], master ? master.region : 'ไม่ระบุ Region')).trim() || 'ไม่ระบุ Region',
                         salary: resolveEmployeeRate(position, dc, rawSalary),
-                        bank: String(pickField(empRow, ['bank', 'Bank'], '-')).trim(),
-                        accNo: String(pickField(empRow, ['accNo', 'AccNo', 'accountNo', 'Account No', 'acc_no'], '-')).trim(),
-                        status: String(pickField(empRow, ['status', 'Status'], 'ทำงานอยู่')).trim()
+                        bank: bank,
+                        accNo: accNo,
+                        status: status
                     };
-                }).filter(emp => emp.code !== '');
+                }).filter(emp => emp.code !== '' && emp.code.toLowerCase() !== 'kid');
             }
 
             if (dailyArray.length > 0) {
                 spreadsheetData = dailyArray.map(dailyRow => {
-                    const code = String(pickField(dailyRow, ['code', 'Code', 'kid', 'KID', 'id', 'ID'], '')).trim();
+                    const code = String(pickField(dailyRow, ['KID', 'kid', 'Code', 'code', 'ID', 'id'], '')).trim();
                     const matchedEmp = employees.find(emp => emp.code === code) || {};
-                    const dcCode = String(pickField(dailyRow, ['dc', 'DC', 'station', 'Station'], matchedEmp.dc || 'ไม่ระบุสถานี')).trim() || 'ไม่ระบุสถานี';
-                    const position = String(pickField(dailyRow, ['position', 'Position', 'type', 'Type'], matchedEmp.position || '4W Driver')).trim();
+                    const dcCode = String(pickField(dailyRow, ['DC', 'dc', 'Station', 'station'], matchedEmp.dc || 'ไม่ระบุสถานี')).trim() || 'ไม่ระบุสถานี';
+                    const position = String(pickField(dailyRow, ['Position', 'position', 'Type', 'type'], matchedEmp.position || '4W Driver')).trim();
                     const master = BRANCH_PRICE_MASTER[dcCode];
                     const pieces = parseNumber(
-                        pickField(dailyRow, ['rawCost', 'conDel', 'Con DEL', 'con_del', 'pieces', 'Pieces', 'del', 'cost'], 0),
+                        pickField(dailyRow, ['Con DEL', 'conDel', 'con_del', 'rawCost', 'Pieces', 'pieces', 'DEL'], 0),
                         0
                     );
                     const rate = resolveEmployeeRate(position, dcCode, matchedEmp.salary);
                     ensureBranchConfig(dcCode);
                     return {
-                        date: formatCleanDate(pickField(dailyRow, ['date', 'Date'], '')),
+                        date: formatCleanDate(pickField(dailyRow, ['Date', 'date'], '')),
                         code: code,
-                        name: String(pickField(dailyRow, ['name', 'Name'], matchedEmp.name || 'ไม่ระบุชื่อ')).trim(),
-                        region: String(pickField(dailyRow, ['region', 'Region', 'hr', 'HR'], matchedEmp.region || (master ? master.region : 'ไม่ระบุ Region'))).trim() || 'ไม่ระบุ Region',
+                        name: String(pickField(dailyRow, ['Name', 'name'], matchedEmp.name || 'ไม่ระบุชื่อ')).trim(),
+                        region: String(pickField(dailyRow, ['Region', 'region'], matchedEmp.region || (master ? master.region : 'ไม่ระบุ Region'))).trim() || 'ไม่ระบุ Region',
                         position: position,
                         dc: dcCode,
                         rawCost: pieces,
                         rate: rate
                     };
-                }).filter(item => item.code !== '');
+                }).filter(item => item.code !== '' && item.code.toLowerCase() !== 'kid');
             }
 
             document.getElementById('count-emp').innerText = employees.length.toLocaleString();
@@ -893,39 +996,59 @@
         async function fetchAllDataFromSheets(showAlertOnError = false) {
             if (isSyncing) return;
             isSyncing = true;
-            setSyncStatus('loading', 'กำลังดึงรายชื่อพนักงาน (Employees)...');
+            const sheetId = extractSheetId(SHEET_URL);
+            setSyncStatus('loading', 'กำลังดึงข้อมูลจาก Google Sheets (Employees & DailyData)...');
 
             try {
-                let empArray = [];
-                try {
-                    const empResRaw = await fetchWithFallback(`${WEB_APP_URL}?type=employees&t=${Date.now()}`);
-                    empArray = Array.isArray(empResRaw) ? empResRaw : (Array.isArray(empResRaw?.data) ? empResRaw.data : []);
-                } catch (empErr) {
-                    console.warn('Employees fetch warning:', empErr);
+                // 1. ดึงตรงจาก Google Sheets ผ่าน GViz JSONP ทั้ง 2 แท็บพร้อมกัน
+                const [empResult, dailyResult] = await Promise.allSettled([
+                    fetchGoogleSheetTab(sheetId, 'Employees'),
+                    fetchGoogleSheetTab(sheetId, 'DailyData')
+                ]);
+
+                let empArray = empResult.status === 'fulfilled' ? empResult.value : [];
+                let dailyArray = dailyResult.status === 'fulfilled' ? dailyResult.value : [];
+
+                // 2. ถ้าดึงตรงจาก Sheet ไม่สำเร็จ (เช่น ยังไม่ได้เปิดแชร์) ให้ลองดึงผ่าน Apps Script สำรอง
+                if (dailyArray.length === 0 && WEB_APP_URL) {
+                    setSyncStatus('loading', 'กำลังลองซิงค์ผ่าน Apps Script สำรอง...');
+                    try {
+                        if (empArray.length === 0) {
+                            const empResRaw = await fetchViaJsonp(`${WEB_APP_URL}?type=employees&t=${Date.now()}`);
+                            empArray = Array.isArray(empResRaw) ? empResRaw : (Array.isArray(empResRaw?.data) ? empResRaw.data : []);
+                        }
+                        const dailyResRaw = await fetchViaJsonp(`${WEB_APP_URL}?type=daily&t=${Date.now()}`);
+                        dailyArray = Array.isArray(dailyResRaw) ? dailyResRaw : (Array.isArray(dailyResRaw?.data) ? dailyResRaw.data : []);
+                    } catch (fallbackErr) {
+                        console.warn('Apps Script fallback failed:', fallbackErr);
+                    }
                 }
 
-                setSyncStatus('loading', 'กำลังดึงข้อมูลรายวัน (DailyData)...');
-                const dailyResRaw = await fetchWithFallback(`${WEB_APP_URL}?type=daily&t=${Date.now()}`);
-                const dailyArray = Array.isArray(dailyResRaw) ? dailyResRaw : (Array.isArray(dailyResRaw?.data) ? dailyResRaw.data : []);
+                if (empArray.length === 0 && dailyArray.length === 0) {
+                    const reason = dailyResult.status === 'rejected' ? dailyResult.reason.message : 'ไม่พบข้อมูลในชีต';
+                    throw new Error(reason);
+                }
 
                 applyLoadedData(empArray, dailyArray);
 
                 if (spreadsheetData.length === 0) {
                     setSyncStatus('error', `ดึงพนักงานได้ ${employees.length} คน แต่ไม่พบข้อมูลในชีต DailyData`);
                 } else {
-                    setSyncStatus('ok', `ซิงค์สำเร็จ: พนักงาน ${employees.length} | รายวัน ${spreadsheetData.length}`);
+                    setSyncStatus('ok', `ซิงค์สำเร็จจาก Google Sheets: พนักงาน ${employees.length} คน | รายวัน ${spreadsheetData.length} รายการ`);
                 }
             } catch (error) {
                 console.error('Error fetching data:', error);
-                const protocolNote = window.location.protocol === 'file:' ? ' (คุณเปิดไฟล์แบบ file:// แนะนำให้อัปโหลดขึ้น GitHub Pages หรือกดปุ่ม นำเข้า Excel)' : '';
-                setSyncStatus('error', `เชื่อมต่อไม่สำเร็จ: ${error.message}${protocolNote}`);
+                setSyncStatus('error', `ซิงค์ไม่สำเร็จ: ${error.message} (กรุณาเปิดแชร์ Google Sheet เป็น "ทุกคนที่มีลิงก์")`);
                 document.getElementById('url-config-panel')?.classList.remove('hidden');
-                const input = document.getElementById('custom-webapp-url');
-                const link = document.getElementById('test-webapp-link');
-                if (input) input.value = WEB_APP_URL;
-                if (link) link.href = `${WEB_APP_URL}?type=daily`;
+                const sheetInput = document.getElementById('custom-sheet-url');
+                const webInput = document.getElementById('custom-webapp-url');
+                const openLink = document.getElementById('open-sheet-link');
+                if (sheetInput) sheetInput.value = SHEET_URL;
+                if (webInput) webInput.value = WEB_APP_URL;
+                if (openLink) openLink.href = SHEET_URL;
+
                 if (showAlertOnError) {
-                    alert(`ไม่สามารถดึงข้อมูลจาก Google Sheets ได้: ${error.message}${protocolNote}`);
+                    alert(`ไม่สามารถดึงข้อมูลจาก Google Sheets ได้:\n${error.message}\n\nวิธีแก้: เปิดไฟล์ Google Sheets > กดปุ่ม "แชร์ (Share)" มุมขวาบน > เปลี่ยนการเข้าถึงทั่วไปเป็น "ทุกคนที่มีลิงก์ (Anyone with the link) - ผู้มีสิทธิ์อ่าน" แล้วกดซิงค์ใหม่อีกครั้ง`);
                 }
             } finally {
                 isSyncing = false;
@@ -1297,13 +1420,27 @@
             }).join('');
         }
 
+        function parseSortDate(dStr) {
+            const parts = String(dStr || '').split('/');
+            if (parts.length === 3) {
+                const dd = Number(parts[0]);
+                const mm = Number(parts[1]);
+                let yy = Number(parts[2]);
+                if (yy < 100) yy += 2000;
+                return new Date(yy, mm - 1, dd).getTime();
+            }
+            return 0;
+        }
+
         function renderMatrixTable() {
             const thead = document.getElementById('matrix-thead');
             const tbody = document.getElementById('matrix-tbody');
             const tfoot = document.getElementById('matrix-tfoot');
             if (!thead || !tbody || !tfoot) return;
 
-            const datesSet = [...new Set(spreadsheetData.map(row => row.date))].filter(d => d && d !== 'ไม่ระบุวันที่').sort();
+            const datesSet = [...new Set(spreadsheetData.map(row => row.date))]
+                .filter(d => d && d !== 'ไม่ระบุวันที่')
+                .sort((a, b) => parseSortDate(a) - parseSortDate(b));
 
             const empMap = {};
             spreadsheetData.forEach(row => {
