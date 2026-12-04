@@ -375,14 +375,31 @@
                         </div>
                     </div>
 
-                    <div class="no-print bg-gray-50 p-3 rounded-lg border border-gray-200 flex flex-wrap items-center gap-4 text-xs">
-                        <div class="flex items-center space-x-2">
-                            <span class="font-bold text-slate-700"><i class="fa-solid fa-filter text-amber-500 mr-1"></i> ค้นหารหัส / ชื่อ / สถานี:</span>
-                        </div>
+                    <div class="no-print bg-gray-50 p-3 rounded-lg border border-gray-200 flex flex-wrap items-center gap-3 text-xs">
                         <div class="flex items-center space-x-1.5">
-                            <input type="text" id="filter-matrix-code" oninput="renderMatrixTable()" placeholder="เช่น 70000155 หรือ LKB" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-44 focus:outline-none focus:border-amber-500">
+                            <span class="font-bold text-slate-700"><i class="fa-solid fa-filter text-amber-500 mr-1"></i> ค้นหารหัส / ชื่อ / สถานี:</span>
+                            <input type="text" id="filter-matrix-code" oninput="renderMatrixTable()" placeholder="เช่น 70000155 หรือ LKB" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 w-40 focus:outline-none focus:border-amber-500">
                         </div>
-                        <button onclick="document.getElementById('filter-matrix-code').value=''; renderMatrixTable();" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium">
+
+                        <div class="flex items-center space-x-1.5">
+                            <label class="text-slate-600 font-medium"><i class="fa-solid fa-calendar-day text-blue-600 mr-1"></i> เลือกวัน:</label>
+                            <select id="filter-matrix-date-exact" onchange="onExactDateChange()" class="bg-white border border-gray-300 rounded px-2.5 py-1 text-slate-900 font-mono font-bold focus:outline-none focus:border-amber-500">
+                                <option value="ALL">ทุกวันที่</option>
+                            </select>
+                        </div>
+
+                        <div class="flex items-center space-x-1.5">
+                            <label class="text-slate-600 font-medium">ช่วงวันที่:</label>
+                            <select id="filter-matrix-date-from" onchange="onRangeDateChange()" class="bg-white border border-gray-300 rounded px-2 py-1 text-slate-900 font-mono focus:outline-none focus:border-amber-500">
+                                <option value="">จากวัน</option>
+                            </select>
+                            <span class="text-slate-400">-</span>
+                            <select id="filter-matrix-date-to" onchange="onRangeDateChange()" class="bg-white border border-gray-300 rounded px-2 py-1 text-slate-900 font-mono focus:outline-none focus:border-amber-500">
+                                <option value="">ถึงวัน</option>
+                            </select>
+                        </div>
+
+                        <button onclick="resetMatrixFilters()" class="px-3 py-1 bg-gray-200 hover:bg-gray-300 text-slate-700 rounded transition font-medium">
                             <i class="fa-solid fa-rotate-right mr-1"></i> ล้างตัวกรอง
                         </button>
                     </div>
@@ -773,7 +790,6 @@
         function formatCleanDate(dateStr) {
             if (!dateStr) return 'ไม่ระบุวันที่';
             const raw = String(dateStr).trim();
-            // รองรับรูปแบบ Date(2026,10,23) จาก Google Sheets GViz
             const gvizDate = raw.match(/^Date\((\d+),(\d+),(\d+)/);
             if (gvizDate) {
                 const yyyy = gvizDate[1];
@@ -810,7 +826,6 @@
             return Number(totalPieces || 0) / Number(totalWorkDays);
         }
 
-        // ดึงข้อมูลตรงจาก Google Sheets ผ่าน GViz JSONP (ไม่ติด CORS)
         function fetchGoogleSheetTab(sheetId, sheetName, timeoutMs = 15000) {
             return new Promise((resolve, reject) => {
                 const cbName = 'gvizCb_' + sheetName.replace(/[^a-zA-Z0-9]/g, '') + '_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
@@ -865,7 +880,6 @@
             });
         }
 
-        // สำรอง: ดึงผ่าน Apps Script JSONP
         function fetchViaJsonp(url, timeoutMs = 15000) {
             return new Promise((resolve, reject) => {
                 const cbName = 'hetaiJsonp_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
@@ -961,6 +975,7 @@
 
             populateRegionFilter();
             populateQuotationRegionFilter();
+            populateMatrixDateFilters();
             renderEmployeeDirectory();
             renderDailyRawTable();
             renderMatrixTable();
@@ -1000,7 +1015,6 @@
             setSyncStatus('loading', 'กำลังดึงข้อมูลจาก Google Sheets (Employees & DailyData)...');
 
             try {
-                // 1. ดึงตรงจาก Google Sheets ผ่าน GViz JSONP ทั้ง 2 แท็บพร้อมกัน
                 const [empResult, dailyResult] = await Promise.allSettled([
                     fetchGoogleSheetTab(sheetId, 'Employees'),
                     fetchGoogleSheetTab(sheetId, 'DailyData')
@@ -1009,7 +1023,6 @@
                 let empArray = empResult.status === 'fulfilled' ? empResult.value : [];
                 let dailyArray = dailyResult.status === 'fulfilled' ? dailyResult.value : [];
 
-                // 2. ถ้าดึงตรงจาก Sheet ไม่สำเร็จ (เช่น ยังไม่ได้เปิดแชร์) ให้ลองดึงผ่าน Apps Script สำรอง
                 if (dailyArray.length === 0 && WEB_APP_URL) {
                     setSyncStatus('loading', 'กำลังลองซิงค์ผ่าน Apps Script สำรอง...');
                     try {
@@ -1094,6 +1107,58 @@
             const sortedRegs = [...regSet].sort();
             select.innerHTML = `<option value="ALL">ทุก Region</option>` + sortedRegs.map(r => `<option value="${r}">${r}</option>`).join('');
             if ([...select.options].some(opt => opt.value === currentVal)) select.value = currentVal;
+        }
+
+        function getSortedAllDates() {
+            return [...new Set(spreadsheetData.map(row => row.date))]
+                .filter(d => d && d !== 'ไม่ระบุวันที่')
+                .sort((a, b) => parseSortDate(a) - parseSortDate(b));
+        }
+
+        function populateMatrixDateFilters() {
+            const exactSel = document.getElementById('filter-matrix-date-exact');
+            const fromSel = document.getElementById('filter-matrix-date-from');
+            const toSel = document.getElementById('filter-matrix-date-to');
+            if (!exactSel || !fromSel || !toSel) return;
+
+            const prevExact = exactSel.value || 'ALL';
+            const prevFrom = fromSel.value || '';
+            const prevTo = toSel.value || '';
+
+            const dates = getSortedAllDates();
+            exactSel.innerHTML = `<option value="ALL">ทุกวันที่</option>` + dates.map(d => `<option value="${d}">${d}</option>`).join('');
+            fromSel.innerHTML = `<option value="">จากวัน</option>` + dates.map(d => `<option value="${d}">${d}</option>`).join('');
+            toSel.innerHTML = `<option value="">ถึงวัน</option>` + dates.map(d => `<option value="${d}">${d}</option>`).join('');
+
+            if ([...exactSel.options].some(o => o.value === prevExact)) exactSel.value = prevExact;
+            if ([...fromSel.options].some(o => o.value === prevFrom)) fromSel.value = prevFrom;
+            if ([...toSel.options].some(o => o.value === prevTo)) toSel.value = prevTo;
+        }
+
+        function onExactDateChange() {
+            const exactVal = document.getElementById('filter-matrix-date-exact')?.value || 'ALL';
+            if (exactVal !== 'ALL') {
+                document.getElementById('filter-matrix-date-from').value = '';
+                document.getElementById('filter-matrix-date-to').value = '';
+            }
+            renderMatrixTable();
+        }
+
+        function onRangeDateChange() {
+            const fromVal = document.getElementById('filter-matrix-date-from')?.value || '';
+            const toVal = document.getElementById('filter-matrix-date-to')?.value || '';
+            if (fromVal || toVal) {
+                document.getElementById('filter-matrix-date-exact').value = 'ALL';
+            }
+            renderMatrixTable();
+        }
+
+        function resetMatrixFilters() {
+            document.getElementById('filter-matrix-code').value = '';
+            document.getElementById('filter-matrix-date-exact').value = 'ALL';
+            document.getElementById('filter-matrix-date-from').value = '';
+            document.getElementById('filter-matrix-date-to').value = '';
+            renderMatrixTable();
         }
 
         function getFilteredDailyForDashboard() {
@@ -1327,7 +1392,10 @@
 
             if (tabId === 'dashboard') renderDashboardSummaries();
             if (tabId === 'daily-input') renderDailyRawTable();
-            if (tabId === 'spreadsheet') renderMatrixTable();
+            if (tabId === 'spreadsheet') {
+                populateMatrixDateFilters();
+                renderMatrixTable();
+            }
             if (tabId === 'employees') renderEmployeeDirectory();
             if (tabId === 'billing') renderBillingTable();
             if (tabId === 'quotation') renderQuotationTable();
@@ -1438,12 +1506,32 @@
             const tfoot = document.getElementById('matrix-tfoot');
             if (!thead || !tbody || !tfoot) return;
 
-            const datesSet = [...new Set(spreadsheetData.map(row => row.date))]
-                .filter(d => d && d !== 'ไม่ระบุวันที่')
-                .sort((a, b) => parseSortDate(a) - parseSortDate(b));
+            const allSortedDates = getSortedAllDates();
+            const exactDate = document.getElementById('filter-matrix-date-exact')?.value || 'ALL';
+            const fromDate = document.getElementById('filter-matrix-date-from')?.value || '';
+            const toDate = document.getElementById('filter-matrix-date-to')?.value || '';
+
+            let datesSet = [...allSortedDates];
+            if (exactDate !== 'ALL') {
+                datesSet = datesSet.filter(d => d === exactDate);
+            } else {
+                const fromTs = fromDate ? parseSortDate(fromDate) : -Infinity;
+                const toTs = toDate ? parseSortDate(toDate) : Infinity;
+                const minTs = Math.min(fromTs, toTs);
+                const maxTs = Math.max(fromTs, toTs);
+                if (fromDate || toDate) {
+                    datesSet = datesSet.filter(d => {
+                        const ts = parseSortDate(d);
+                        return ts >= minTs && ts <= maxTs;
+                    });
+                }
+            }
+
+            const activeDateSet = new Set(datesSet);
 
             const empMap = {};
             spreadsheetData.forEach(row => {
+                if (!activeDateSet.has(row.date)) return;
                 const rate = getRowRate(row);
                 if (!empMap[row.code]) {
                     const empInfo = employees.find(emp => emp.code === row.code) || {
@@ -1496,7 +1584,7 @@
             thead.innerHTML = headerHTML;
 
             if (employeesList.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="${8 + datesSet.length * 2}" class="p-6 text-slate-400">ไม่พบข้อมูลยอดวิ่งรายวัน</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${8 + datesSet.length * 2}" class="p-6 text-slate-400">ไม่พบข้อมูลยอดวิ่งรายวันตามเงื่อนไขที่เลือก</td></tr>`;
                 tfoot.innerHTML = '';
                 return;
             }
